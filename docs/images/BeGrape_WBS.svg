@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1370" height="650" viewBox="0 0 1370 650" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="565.0" y="20" width="240" height="54" rx="4" fill="#1f3a5f" stroke="#1f3a5f" stroke-width="1.2"/>
+<text x="685.0" y="42" text-anchor="middle" font-size="15" font-weight="bold" fill="#ffffff">BeGrape</text>
+<text x="685.0" y="62" text-anchor="middle" font-size="12" fill="#ffffff">471 h · 20 attività atomiche</text>
+<line x1="685.0" y1="74" x2="685.0" y2="97" stroke="#555" stroke-width="1.3"/>
+<line x1="130.0" y1="97" x2="1240.0" y2="97" stroke="#555" stroke-width="1.3"/>
+<line x1="130.0" y1="97" x2="130.0" y2="120" stroke="#555" stroke-width="1.3"/>
+<rect x="30" y="120" width="200" height="50" rx="4" fill="#dbe7f3" stroke="#1f3a5f" stroke-width="1.2"/>
+<text x="130.0" y="142.2" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1f2a37">1. Avvio e analisi</text>
+<text x="130.0" y="156.4" text-anchor="middle" font-size="11" font-weight="normal" fill="#1f2a37">55 h</text>
+<line x1="44" y1="170" x2="44" y2="329.0" stroke="#555" stroke-width="1.1"/>
+<line x1="44" y1="209.0" x2="58" y2="209.0" stroke="#555" stroke-width="1.1"/>
+<rect x="58" y="184" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="144.0" y="200.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A1 · 10 h</text>
+<text x="144.0" y="213.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Avvio, scelta della</text>
+<text x="144.0" y="224.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">macroarea e dei paper</text>
+<line x1="44" y1="269.0" x2="58" y2="269.0" stroke="#555" stroke-width="1.1"/>
+<rect x="58" y="244" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="144.0" y="260.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A2 · 30 h</text>
+<text x="144.0" y="273.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Studio di BC-SBOM e stato</text>
+<text x="144.0" y="284.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">dell&#x27;arte</text>
+<line x1="44" y1="329.0" x2="58" y2="329.0" stroke="#555" stroke-width="1.1"/>
+<rect x="58" y="304" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="144.0" y="326.6" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A3 · 15 h</text>
+<text x="144.0" y="339.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Analisi dei requisiti</text>
+<line x1="352.0" y1="97" x2="352.0" y2="120" stroke="#555" stroke-width="1.3"/>
+<rect x="252" y="120" width="200" height="50" rx="4" fill="#dbe7f3" stroke="#1f3a5f" stroke-width="1.2"/>
+<text x="352.0" y="142.2" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1f2a37">2. Pianificazione</text>
+<text x="352.0" y="156.4" text-anchor="middle" font-size="11" font-weight="normal" fill="#1f2a37">20 h</text>
+<line x1="266" y1="170" x2="266" y2="209.0" stroke="#555" stroke-width="1.1"/>
+<line x1="266" y1="209.0" x2="280" y2="209.0" stroke="#555" stroke-width="1.1"/>
+<rect x="280" y="184" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="366.0" y="200.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A4 · 20 h</text>
+<text x="366.0" y="213.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Pianificazione: WBS, Gantt,</text>
+<text x="366.0" y="224.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">costi</text>
+<line x1="574.0" y1="97" x2="574.0" y2="120" stroke="#555" stroke-width="1.3"/>
+<rect x="474" y="120" width="200" height="50" rx="4" fill="#dbe7f3" stroke="#1f3a5f" stroke-width="1.2"/>
+<text x="574.0" y="142.2" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1f2a37">3. Progettazione</text>
+<text x="574.0" y="156.4" text-anchor="middle" font-size="11" font-weight="normal" fill="#1f2a37">70 h</text>
+<line x1="488" y1="170" x2="488" y2="389.0" stroke="#555" stroke-width="1.1"/>
+<line x1="488" y1="209.0" x2="502" y2="209.0" stroke="#555" stroke-width="1.1"/>
+<rect x="502" y="184" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="588.0" y="200.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A5 · 20 h</text>
+<text x="588.0" y="213.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Progettazione</text>
+<text x="588.0" y="224.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">architetturale</text>
+<line x1="488" y1="269.0" x2="502" y2="269.0" stroke="#555" stroke-width="1.1"/>
+<rect x="502" y="244" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="588.0" y="260.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A6 · 20 h</text>
+<text x="588.0" y="273.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Progetto del contratto</text>
+<text x="588.0" y="284.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">registro</text>
+<line x1="488" y1="329.0" x2="502" y2="329.0" stroke="#555" stroke-width="1.1"/>
+<rect x="502" y="304" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="588.0" y="326.6" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A8 · 15 h</text>
+<text x="588.0" y="339.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Modelli UML comportamentali</text>
+<line x1="488" y1="389.0" x2="502" y2="389.0" stroke="#555" stroke-width="1.1"/>
+<rect x="502" y="364" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="588.0" y="380.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A9 · 15 h</text>
+<text x="588.0" y="393.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Diagramma delle classi e</text>
+<text x="588.0" y="404.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">API</text>
+<line x1="796.0" y1="97" x2="796.0" y2="120" stroke="#555" stroke-width="1.3"/>
+<rect x="696" y="120" width="200" height="50" rx="4" fill="#dbe7f3" stroke="#1f3a5f" stroke-width="1.2"/>
+<text x="796.0" y="142.2" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1f2a37">4. Sviluppo</text>
+<text x="796.0" y="156.4" text-anchor="middle" font-size="11" font-weight="normal" fill="#1f2a37">220 h</text>
+<line x1="710" y1="170" x2="710" y2="569.0" stroke="#555" stroke-width="1.1"/>
+<line x1="710" y1="209.0" x2="724" y2="209.0" stroke="#555" stroke-width="1.1"/>
+<rect x="724" y="184" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="810.0" y="200.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A7 · 30 h</text>
+<text x="810.0" y="213.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Setup ambiente e nodo</text>
+<text x="810.0" y="224.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">locale</text>
+<line x1="710" y1="269.0" x2="724" y2="269.0" stroke="#555" stroke-width="1.1"/>
+<rect x="724" y="244" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="810.0" y="260.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A10 · 45 h</text>
+<text x="810.0" y="273.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Smart contract e test su</text>
+<text x="810.0" y="284.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">nodo locale</text>
+<line x1="710" y1="329.0" x2="724" y2="329.0" stroke="#555" stroke-width="1.1"/>
+<rect x="724" y="304" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="810.0" y="326.6" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A11 · 60 h</text>
+<text x="810.0" y="339.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Libreria Java</text>
+<line x1="710" y1="389.0" x2="724" y2="389.0" stroke="#555" stroke-width="1.1"/>
+<rect x="724" y="364" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="810.0" y="386.6" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A12 · 15 h</text>
+<text x="810.0" y="399.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Integrazione Grype</text>
+<line x1="710" y1="449.0" x2="724" y2="449.0" stroke="#555" stroke-width="1.1"/>
+<rect x="724" y="424" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="810.0" y="446.6" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A13 · 10 h</text>
+<text x="810.0" y="459.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Progetti Maven di prova</text>
+<line x1="710" y1="509.0" x2="724" y2="509.0" stroke="#555" stroke-width="1.1"/>
+<rect x="724" y="484" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="810.0" y="506.6" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A14 · 45 h</text>
+<text x="810.0" y="519.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Plugin Maven</text>
+<line x1="710" y1="569.0" x2="724" y2="569.0" stroke="#555" stroke-width="1.1"/>
+<rect x="724" y="544" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="810.0" y="566.6" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A15 · 15 h</text>
+<text x="810.0" y="579.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Demone di notifica</text>
+<line x1="1018.0" y1="97" x2="1018.0" y2="120" stroke="#555" stroke-width="1.3"/>
+<rect x="918" y="120" width="200" height="50" rx="4" fill="#dbe7f3" stroke="#1f3a5f" stroke-width="1.2"/>
+<text x="1018.0" y="142.2" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1f2a37">5. Verifica e validazione</text>
+<text x="1018.0" y="156.4" text-anchor="middle" font-size="11" font-weight="normal" fill="#1f2a37">67 h</text>
+<line x1="932" y1="170" x2="932" y2="329.0" stroke="#555" stroke-width="1.1"/>
+<line x1="932" y1="209.0" x2="946" y2="209.0" stroke="#555" stroke-width="1.1"/>
+<rect x="946" y="184" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="1032.0" y="200.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A16 · 35 h</text>
+<text x="1032.0" y="213.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Test di integrazione e di</text>
+<text x="1032.0" y="224.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">sistema</text>
+<line x1="932" y1="269.0" x2="946" y2="269.0" stroke="#555" stroke-width="1.1"/>
+<rect x="946" y="244" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="1032.0" y="260.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A17 · 20 h</text>
+<text x="1032.0" y="273.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Test dei requisiti non</text>
+<text x="1032.0" y="284.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">funzionali</text>
+<line x1="932" y1="329.0" x2="946" y2="329.0" stroke="#555" stroke-width="1.1"/>
+<rect x="946" y="304" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="1032.0" y="326.6" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A18 · 12 h</text>
+<text x="1032.0" y="339.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Misura del gas</text>
+<line x1="1240.0" y1="97" x2="1240.0" y2="120" stroke="#555" stroke-width="1.3"/>
+<rect x="1140" y="120" width="200" height="50" rx="4" fill="#dbe7f3" stroke="#1f3a5f" stroke-width="1.2"/>
+<text x="1240.0" y="142.2" text-anchor="middle" font-size="12.5" font-weight="bold" fill="#1f2a37">6. Chiusura</text>
+<text x="1240.0" y="156.4" text-anchor="middle" font-size="11" font-weight="normal" fill="#1f2a37">39 h</text>
+<line x1="1154" y1="170" x2="1154" y2="269.0" stroke="#555" stroke-width="1.1"/>
+<line x1="1154" y1="209.0" x2="1168" y2="209.0" stroke="#555" stroke-width="1.1"/>
+<rect x="1168" y="184" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="1254.0" y="200.7" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A19 · 26 h</text>
+<text x="1254.0" y="213.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">README, relazione finale e</text>
+<text x="1254.0" y="224.9" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">consuntivo</text>
+<line x1="1154" y1="269.0" x2="1168" y2="269.0" stroke="#555" stroke-width="1.1"/>
+<rect x="1168" y="244" width="172" height="50" rx="4" fill="#ffffff" stroke="#7a8ca3" stroke-width="1.2"/>
+<text x="1254.0" y="266.6" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f2a37">A20 · 13 h</text>
+<text x="1254.0" y="279.0" text-anchor="middle" font-size="9.5" font-weight="normal" fill="#1f2a37">Demo, revisione, rilascio</text>
+</svg>
