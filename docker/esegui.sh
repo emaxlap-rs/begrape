@@ -44,7 +44,7 @@ case "${1:-}" in
         sviluppo "${con_servizi[@]}" "$deploy && mvn -B verify -Pit"
         ;;
     copertura)
-        sviluppo "cd src/smart-contract && forge coverage --report summary && cd ../.. && mvn -B verify jacoco:report \
+        sviluppo "cd src/smart-contract && forge coverage --report summary --no-match-contract GasBenchmark && cd ../.. && mvn -B verify jacoco:report \
             && for m in begrape-core begrape-maven-plugin begrape-daemon; do echo \"\$m: \$m/target/site/jacoco/index.html\"; done"
         ;;
     gas)

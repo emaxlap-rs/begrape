@@ -1,0 +1,50 @@
+# Misure del gas (rnf-34, contributo C4)
+
+Generato da `src/smart-contract/script/tabella-gas.sh` a partire da `misure.csv`, prodotto da
+`forge test --match-contract GasBenchmark` (oppure `docker/esegui.sh gas`). Grafi con seme fisso: le misure sono
+riproducibili. Valori in gas di esecuzione (`vm.lastCallGas()`), **senza** il costo intrinseco della transazione
+(21.000 + calldata); ogni misura parte da un registro appena distribuito.
+
+- **catena**: ogni componente dipende dal precedente (profondità massima).
+- **dag**: da 1 a 5 dipendenze (media 3) verso componenti precedenti scelti a caso; tutti raggiungono il componente 0.
+- **registrazione**: `registerBatch` con lotto unico e con lotti da 50 (somma delle transazioni).
+- **interrogazione**: somma del gas delle `getDependencies` necessarie alla chiusura transitiva del componente in cima
+  (chiamate `view`: gratuite fuori catena, qui misurate come costo di calcolo).
+- **propagazione**: `report` sul componente 0, da cui dipendono tutti; un `Alert` per componente (verificato dal test).
+
+| forma | componenti | archi | registrazione, lotto unico | registrazione, lotti da 50 (tx) | interrogazione (chiamate) | propagazione | alert |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| catena | 10 | 9 | 1.152.430 | 1.152.430 (1) | 55.144 (10) | 193.561 | 10 |
+| catena | 50 | 49 | 6.022.498 | 6.022.498 (1) | 285.664 (50) | 483.383 | 50 |
+| catena | 100 | 99 | 12.110.080 | 12.136.743 (2) | 573.814 (100) | 845.740 | 100 |
+| catena | 200 | 199 | 24.287.212 | 24.366.505 (4) | 1.150.114 (200) | 1.570.718 | 200 |
+| dag | 10 | 22 | 1.740.131 | 1.740.131 (1) | 75.968 (9) | 231.431 | 10 |
+| dag | 50 | 126 | 9.391.860 | 9.391.860 (1) | 301.851 (31) | 707.886 | 50 |
+| dag | 100 | 265 | 19.366.063 | 19.645.402 (2) | 247.378 (27) | 1.330.284 | 100 |
+| dag | 200 | 543 | 39.339.161 | 40.537.815 (4) | 241.615 (26) | 2.577.118 | 200 |
+
+Confronto con la misura del gruppo (progetto con 100 dipendenze dirette, 101 componenti):
+
+| | misura del gruppo | questa misura | questa misura + 21.000 per tx |
+|---|---:|---:|---:|
+| 101 transazioni singole | 8.956.275 | 12.814.685 | 14.935.685 |
+| lotto unico | 6.324.240 | 10.150.797 | 10.171.797 |
+
+## Commento
+
+- **Registrazione** cresce in modo lineare con componenti e archi. La stima usata dalla libreria per formare i lotti
+  (53.000 + 91.000 × dipendenze per componente) resta sempre **sopra** il valore misurato (catena da 200: stima
+  28,7 M, misura 24,3 M; dag da 200: stima 60 M, misura 39,3 M), quindi i lotti formati con la stima non superano
+  la soglia di 15 M; il limite della transazione si prende comunque da `eth_estimateGas` × 1,2.
+- Un **lotto unico** oltre i 30 M del limite di blocco (dag da 200) non sarebbe inviabile: la libreria divide in lotti
+  sotto i 15 M e al più 50 componenti. Spezzare in lotti costa pochissimo in più (stessa scrittura, qualche accesso a
+  freddo e una transazione in più).
+- **Interrogazione**: costo proporzionale ai nodi della chiusura (circa 5.700 gas per nodo); è gratuito per chi
+  legge, perché le `view` non vanno sulla catena. Nel dag la chiusura della cima contiene solo i nodi raggiungibili.
+- **Propagazione**: lineare nel numero di dipendenti transitivi (circa 8.000–13.000 gas per alert), con un solo
+  evento per componente anche nel dag con molti percorsi. Con 200 componenti resta sotto i 3 M: la propagazione in
+  un'unica transazione regge ordini di grandezza in più rispetto ai grafi del prototipo.
+- **Confronto con il gruppo**: il rapporto tra lotto unico e transazioni singole è simile (gruppo 0,71; qui 0,68
+  aggiungendo il costo intrinseco). Il valore assoluto è più alto perché il contratto attuale emette nell'evento
+  anche licenza e riferimento della SBOM (`sbomRef`, aggiunto per rf-06_05), controlla le dipendenze duplicate con
+  la memoria transitoria e i purl del benchmark sono più lunghi.
