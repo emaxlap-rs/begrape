@@ -1,0 +1,9 @@
+.git
+.docker-cache
+**/target
+src/smart-contract/out
+src/smart-contract/cache
+src/smart-contract/broadcast
+demo/out
+docs
+examples

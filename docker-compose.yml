@@ -41,6 +41,7 @@ services:
       - .:/workspace
     environment:
       HOME: /workspace/.docker-cache/home
+      MAVEN_CONFIG: /workspace/.docker-cache/home/.m2
       GRYPE_DB_CACHE_DIR: /workspace/.docker-cache/grype
       MAVEN_OPTS: -Dmaven.repo.local=/workspace/.docker-cache/m2
       SVM_HOME: /workspace/.docker-cache/svm
@@ -59,5 +60,8 @@ services:
       - ${BEGRAPE_CONFIG_DEMONE:-./begrape-daemon/demone.properties}:/config/demone.properties:ro
     environment:
       BEGRAPE_URL_NODO: http://anvil:8545
+    depends_on:
+      anvil:
+        condition: service_healthy
     networks: [begrape]
     profiles: [demone]
