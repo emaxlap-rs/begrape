@@ -43,4 +43,36 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- rigenera il wrapper del contratto: src/smart-contract/script/genera-wrapper.sh -->
+    <profile>
+      <id>wrapper</id>
+      <dependencies>
+        <dependency>
+          <groupId>org.web3j</groupId>
+          <artifactId>codegen</artifactId>
+          <version>${web3j.version}</version>
+        </dependency>
+      </dependencies>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>3.6.3</version>
+            <configuration>
+              <mainClass>org.web3j.codegen.SolidityFunctionWrapperGenerator</mainClass>
+              <arguments>
+                <argument>-a</argument><argument>${project.basedir}/../src/smart-contract/out/BeGrapeLedger.abi</argument>
+                <argument>-b</argument><argument>${project.basedir}/../src/smart-contract/out/BeGrapeLedger.bin</argument>
+                <argument>-o</argument><argument>${project.basedir}/src/main/java</argument>
+                <argument>-p</argument><argument>it.poliba.begrape.registro.contratto</argument>
+              </arguments>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
