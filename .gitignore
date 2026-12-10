@@ -1,0 +1,9 @@
+target/
+.docker-cache/
+src/smart-contract/out/
+src/smart-contract/cache/
+src/smart-contract/broadcast/
+.env
+*.key
+.idea/
+*.iml
