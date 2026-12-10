@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity ^0.9.0;
 
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
 
@@ -23,15 +23,15 @@ contract BeGrapeLedger is AccessControl {
     struct Vulnerability {
         bytes32 id;
         address reporter;   // ┐
-        uint32 reportedAt;  // |
-        Severity severity;  // | 20 + 4 + 1 + 4 + 1 = 30 bytes
-        uint32 withdrawnAt; // |
+        uint40 reportedAt;  // |
+        Severity severity;  // | 20 + 5 + 1 + 5 + 1 = 32 bytes
+        uint40 withdrawnAt; // |
         bool withdrawn;     // ┘
     }
 
     struct Component {
-        address registrant;  // ┐ 20 + 4 = 24 bytes
-        uint32 registeredAt; // ┘
+        address registrant;  // ┐ 20 + 5 = 25 bytes
+        uint40 registeredAt; // ┘
         bytes32 sbomHash;
         bytes32[] dependencies;
         bytes32[] dependents;
@@ -81,6 +81,8 @@ contract BeGrapeLedger is AccessControl {
     // Errori
     error AlreadyRegistered(bytes32 componentId);
     error DependencyNotRegistered(bytes32 dependency);
+    error SelfDependency(bytes32 componentId);
+    error DuplicateDependency(bytes32 componentId, bytes32 dependency);
     error NotRegistered(bytes32 id);
     error EmptyVulnId();
     error AlreadyReported(bytes32 componentId, bytes32 vulnId);
@@ -122,15 +124,23 @@ contract BeGrapeLedger is AccessControl {
             revert AlreadyRegistered(id);
         }
         c.registrant = msg.sender;
-        c.registeredAt = uint32(block.timestamp);
+        c.registeredAt = uint40(block.timestamp);
         if (sbomHash != bytes32(0)) {
             c.sbomHash = sbomHash;
         }
+        // Insieme delle dipendenze già viste (transient storage), solo se possono esserci duplicati
+        bytes32 seenKey = deps.length > 1 ? _freshKey() : bytes32(0);
         for (uint256 i = 0; i < deps.length; i++) {
             bytes32 depId = deps[i];
+            if (depId == id) { // un ciclo su sé stesso renderebbe il grafo non aciclico
+                revert SelfDependency(id);
+            }
             Component storage d = components[depId];
             if (d.registrant == address(0)) {
                 revert DependencyNotRegistered(depId);
+            }
+            if (deps.length > 1 && _seen(seenKey, depId)) {
+                revert DuplicateDependency(id, depId);
             }
             c.dependencies.push(depId);
             d.dependents.push(id);
@@ -152,7 +162,9 @@ contract BeGrapeLedger is AccessControl {
         }
     }
 
-    function _alertKey() private returns (bytes32) {
+    /// @dev Chiave nuova per un insieme di "visti" in _seen: un contatore in transient storage,
+    ///      diverso per ogni uso nella stessa transazione (propagazioni e controllo dei duplicati).
+    function _freshKey() private returns (bytes32) {
         bytes32 nonceSlot = ALERT_NONCE_SLOT;
         uint256 nonce;
         assembly {
@@ -240,7 +252,7 @@ contract BeGrapeLedger is AccessControl {
             c.vulnerabilities.push(Vulnerability({
                 id: vulnId,
                 reporter: msg.sender,
-                reportedAt: uint32(block.timestamp),
+                reportedAt: uint40(block.timestamp),
                 withdrawnAt: 0,
                 severity: severity,
                 withdrawn: false
@@ -252,19 +264,19 @@ contract BeGrapeLedger is AccessControl {
                 revert AlreadyReported(componentId, vulnId);
             }
             v.reporter = msg.sender;
-            v.reportedAt = uint32(block.timestamp);
+            v.reportedAt = uint40(block.timestamp);
             v.severity = severity;
             v.withdrawnAt = 0;
             v.withdrawn = false;
         }
         emit VulnerabilityReported(componentId, vulnId, msg.sender, severity, purl);
-        _propagate(componentId, vulnId, _alertKey());
+        _propagate(componentId, vulnId, _freshKey());
     }
 
     function withdraw(
         string calldata purl,
         bytes32 vulnId
-    ) external {
+    ) external onlyRole(REPORTER_ROLE) {
         bytes32 componentId = keccak256(bytes(purl));
         uint256 idx = vulnIndex[componentId][vulnId];
         if (idx == 0) {
@@ -278,7 +290,7 @@ contract BeGrapeLedger is AccessControl {
             revert AlreadyWithdrawn(componentId, vulnId);
         }
         v.withdrawn = true;
-        v.withdrawnAt = uint32(block.timestamp);
+        v.withdrawnAt = uint40(block.timestamp);
 
         emit VulnerabilityWithdrawn(componentId, vulnId, msg.sender);
     }
@@ -302,7 +314,7 @@ contract BeGrapeLedger is AccessControl {
         bytes32 id
     ) external view returns (
         address registrant,
-        uint32 registeredAt,
+        uint40 registeredAt,
         bytes32 sbomHash
     ) {
         Component storage c = components[id];
@@ -326,7 +338,7 @@ contract BeGrapeLedger is AccessControl {
 
     function firstDependentSince(
         bytes32 id,
-        uint32 since
+        uint40 since
     ) external view returns (uint256 lo) {
         bytes32[] storage deps = components[id].dependents;
         uint256 hi = deps.length;
@@ -348,10 +360,8 @@ contract BeGrapeLedger is AccessControl {
         if (offset >= all.length) {
             return new bytes32[](0);
         }
-        uint256 end = offset + limit;
-        if (end > all.length) {
-            end = all.length;
-        }
+        // offset < all.length qui, quindi la sottrazione è sicura e offset + limit non va in overflow
+        uint256 end = limit > all.length - offset ? all.length : offset + limit;
         page = new bytes32[](end - offset);
         for (uint256 i = offset; i < end; i++) {
             page[i - offset] = all[i];
