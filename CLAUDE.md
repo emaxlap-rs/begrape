@@ -514,4 +514,38 @@ Usa la lista dei task per seguire l'avanzamento. Commit dopo ogni punto, messagg
 
 ## Stato
 
-_(da aggiornare a fine sessione: cosa è fatto, cosa no, comandi per riprodurre la demo)_
+Aggiornato il 10/12/2026, a fine sessione. Tutti i punti 1–12 della §12 sono fatti, con un commit per punto sul branch `dev`.
+
+**Fatto**
+- **Contratto** `src/smart-contract/BeGrapeLedger.sol`, quello del gruppo.
+  - Due sole modifiche, motivate in `docs/note-implementazione.md` §2: pragma `^0.8.28` e `sbomRef` nell'evento.
+  - Test: 34 per requisito (compresi i fuzz), 2 sugli script, 1 benchmark.
+  - `forge coverage` al 100% di righe, contando anche gli script `Deploy` e `ConcediRuoli`.
+- **Libreria `begrape-core`**:
+  - dominio, porte, servizi e adattatori: web3j, IPFS, file system, Grype;
+  - facciata `BeGrape` e CLI `StrumentoBeGrape`;
+  - fake nel test-jar.
+- **Plugin `begrape-maven-plugin`**: goal `verifica` e `riscansiona`; IT maven-invoker nel profilo `-Pit`, che coprono UN-02, la build che passa con log4j 2.17.1 e il confronto differenziale di rnf-05.
+- **Demone `begrape-daemon`**: canali log e webhook, jar eseguibile, immagine Docker non root e senza chiavi.
+- **Esempi** in `examples/`: la catena a 4 livelli e `vulnerabile-log4j`. `demo/demo.sh` esegue tutti e 9 i passi di §9.2, in locale e in Docker.
+- **Docker**: `docker/esegui.sh` con `immagini`, `grype-db`, `test`, `it`, `demo` e `demone`, verificati anche su un clone pulito. Nessun file resta di root.
+- **Misure**:
+  - rnf-01: 7,8 s in locale, 10,3 s in Docker (limite 30 s);
+  - gas: `docs/gas/misure.md`;
+  - copertura JaCoCo: core 94,1%, plugin 97,1%, demone 82,1%.
+- **Documentazione**: `README.md`, `docs/note-implementazione.md` e `docs/tracciabilita.md` (84 requisiti Must, generata da `docs/genera-tracciabilita.py`).
+
+**Non fatto / limiti**: solo il perimetro Must. I limiti sono in `docs/note-implementazione.md` §5:
+- falso positivo per versioni risolte in modo diverso da quelle registrate;
+- id delle vulnerabilità ≤ 32 caratteri;
+- elenco dei componenti letto dai log.
+
+**Riprodurre**
+```bash
+cd src/smart-contract && forge test && cd ../..
+mvn -B clean verify
+mvn -B verify -Pit      # richiede Anvil con il registro a 0x5FbD…0aa3, Grype e IPFS
+demo/demo.sh            # avvia da solo Anvil e IPFS (la porta 8545 deve essere libera)
+# con solo Docker:
+docker/esegui.sh immagini && docker/esegui.sh grype-db && docker/esegui.sh test && docker/esegui.sh it && docker/esegui.sh demo
+```
