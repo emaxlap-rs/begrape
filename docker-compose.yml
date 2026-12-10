@@ -1,0 +1,63 @@
+# BeGrape: servizi per test di integrazione, demo e sviluppo (§3.1). Solo rete locale, niente immagini pubblicate.
+name: begrape
+
+networks:
+  begrape:
+
+services:
+  anvil:
+    image: ghcr.io/foundry-rs/foundry:v1.10.1
+    entrypoint: ["anvil", "--host", "0.0.0.0", "--chain-id", "31337"]
+    ports:
+      - "127.0.0.1:8545:8545"
+    networks: [begrape]
+    healthcheck:
+      test: ["CMD", "cast", "chain-id", "--rpc-url", "http://127.0.0.1:8545"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    profiles: [servizi]
+
+  ipfs:
+    image: ipfs/kubo:v0.43.2
+    ports:
+      - "127.0.0.1:5001:5001"
+      - "127.0.0.1:8080:8080"
+    networks: [begrape]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- --post-data='' http://127.0.0.1:5001/api/v0/version || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    profiles: [servizi]
+
+  sviluppo:
+    image: begrape-sviluppo
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    environment:
+      HOME: /workspace/.docker-cache/home
+      GRYPE_DB_CACHE_DIR: /workspace/.docker-cache/grype
+      MAVEN_OPTS: -Dmaven.repo.local=/workspace/.docker-cache/m2
+      SVM_HOME: /workspace/.docker-cache/svm
+      BEGRAPE_URL_NODO: ${BEGRAPE_URL_NODO-}
+      BEGRAPE_URL_IPFS: ${BEGRAPE_URL_IPFS-}
+    networks: [begrape]
+    profiles: [strumenti]
+
+  demone:
+    image: begrape-demone
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.demone
+    command: ["--config", "/config/demone.properties"]
+    volumes:
+      - ${BEGRAPE_CONFIG_DEMONE:-./begrape-daemon/demone.properties}:/config/demone.properties:ro
+    environment:
+      BEGRAPE_URL_NODO: http://anvil:8545
+    networks: [begrape]
+    profiles: [demone]
