@@ -64,6 +64,27 @@ public class ClientRegistroInMemoria implements ClientRegistro {
         return this;
     }
 
+    /**
+     * Vista dello stesso registro con un account fisso ({@code null} = sola lettura): ogni chiamata imposta
+     * l'account prima di delegare. Serve a chi usa più client con credenziali diverse.
+     */
+    public ClientRegistro vista(String accountVista) {
+        return (ClientRegistro) java.lang.reflect.Proxy.newProxyInstance(ClientRegistro.class.getClassLoader(),
+                new Class<?>[]{ClientRegistro.class}, (proxy, metodo, argomenti) -> {
+                    synchronized (this) {
+                        String prima = account;
+                        account = accountVista;
+                        try {
+                            return metodo.invoke(this, argomenti);
+                        } catch (java.lang.reflect.InvocationTargetException e) {
+                            throw e.getCause();
+                        } finally {
+                            account = prima;
+                        }
+                    }
+                });
+    }
+
     public ClientRegistroInMemoria conRuolo(Ruolo ruolo, String account) {
         ruoli.get(ruolo).add(account);
         return this;
