@@ -7,3 +7,4 @@ src/smart-contract/broadcast/
 *.key
 .idea/
 *.iml
+demo/out/

@@ -63,4 +63,50 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- mvn -B verify -Pit: richiede Anvil con il registro, Grype e IPFS (docker/esegui.sh it li prepara) -->
+    <profile>
+      <id>it</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-invoker-plugin</artifactId>
+            <dependencies>
+              <!-- Groovy recente per gli script di verifica anche su JDK più nuovi del 21 -->
+              <dependency>
+                <groupId>org.apache.groovy</groupId>
+                <artifactId>groovy</artifactId>
+                <version>6.0.1</version>
+              </dependency>
+              <dependency>
+                <groupId>org.apache.groovy</groupId>
+                <artifactId>groovy-json</artifactId>
+                <version>6.0.1</version>
+              </dependency>
+            </dependencies>
+            <configuration>
+              <projectsDirectory>src/it</projectsDirectory>
+              <cloneProjectsTo>${project.build.directory}/it</cloneProjectsTo>
+              <localRepositoryPath>${settings.localRepository}</localRepositoryPath>
+              <postBuildHookScript>verify</postBuildHookScript>
+              <streamLogs>false</streamLogs>
+              <showErrors>true</showErrors>
+            </configuration>
+            <executions>
+              <execution>
+                <id>integration-test</id>
+                <goals>
+                  <goal>install</goal>
+                  <goal>integration-test</goal>
+                  <goal>verify</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
