@@ -62,13 +62,57 @@ Regole di riconciliazione:
 
 Tutte le dipendenze devono avere licenza open source compatibile (Apache-2.0/MIT); licenza del progetto: Apache-2.0.
 
-Ambiente (installa se manca):
+Ambiente locale (la macchina di sviluppo è **Arch Linux**):
 ```bash
 curl -L https://foundry.paradigm.xyz | bash && foundryup
-curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+yay -S grype-bin            # AUR; in alternativa: curl -sSfL https://get.anchore.io/grype | sudo sh -s -- -b /usr/local/bin
+grype version               # deve essere ≥ 0.115.0
 grype db update
-docker run -d --name ipfs -p 5001:5001 -p 8080:8080 ipfs/kubo:latest
+docker run -d --name ipfs -p 127.0.0.1:5001:5001 -p 127.0.0.1:8080:8080 ipfs/kubo:latest
 ```
+
+### 3.1 Esecuzione anche tramite Docker (obbligatoria)
+
+Tutto il backend (contratto, libreria, plugin, demone) e **tutti** i test devono girare in due modi equivalenti:
+1. **in locale**, con gli strumenti installati sulla macchina;
+2. **solo con Docker**, partendo da un clone pulito, senza JDK, Maven, Foundry o Grype sulla macchina.
+
+Il secondo modo non sostituisce il primo: `mvn -B verify` in locale deve continuare a funzionare senza Docker.
+
+**File da creare**
+- `docker/Dockerfile` → immagine `begrape-sviluppo` per build e test:
+  - base `maven:3.9-eclipse-temurin-21`;
+  - Grype: `COPY --from=anchore/grype:<tag> /grype /usr/local/bin/grype` (binario statico);
+  - Foundry (forge, cast, anvil): copiali dall'immagine `ghcr.io/foundry-rs/foundry:<tag>`; aggiungi un `RUN forge --version && anvil --version && grype version` che faccia fallire la build dell'immagine se un binario non parte. Se i binari dell'immagine Foundry non sono compatibili con la libc della base, scarica nel Dockerfile l'archivio Linux ufficiale della release fissata da GitHub e verifica il checksum;
+  - tag di tutte le immagini **fissati** (niente `latest`): alla prima build leggi le versioni e scrivile nel Dockerfile e in `docs/note-implementazione.md`. Grype ≥ 0.115.0;
+  - `WORKDIR /workspace`; niente sorgenti copiati nell'immagine: il repo si monta come volume.
+- `docker/Dockerfile.demone` → immagine `begrape-demone` multi-stage: build con Maven, esecuzione su `eclipse-temurin:21-jre`, utente non root, `ENTRYPOINT ["java", "-jar", "/app/begrape-daemon.jar"]`. **Nessuna chiave** nell'immagine né nelle variabili (rnf-31).
+- `docker-compose.yml` alla radice, rete `begrape`:
+  - `anvil`: immagine Foundry, `anvil --host 0.0.0.0 --chain-id 31337`, porta `127.0.0.1:8545:8545`, healthcheck con `cast chain-id`;
+  - `ipfs`: `ipfs/kubo:<tag>`, porte `127.0.0.1:5001:5001` e `127.0.0.1:8080:8080` (l'API di Kubo non va esposta su tutte le interfacce), healthcheck su `/api/v0/version`;
+  - `sviluppo`: immagine `begrape-sviluppo`, repo montato su `/workspace`, variabili `HOME=/workspace/.docker-cache/home`, `GRYPE_DB_CACHE_DIR=/workspace/.docker-cache/grype`, `MAVEN_OPTS=-Dmaven.repo.local=/workspace/.docker-cache/m2`, `BEGRAPE_URL_NODO=http://anvil:8545`, `BEGRAPE_URL_IPFS=http://ipfs:5001`; dipende da `anvil` e `ipfs` solo nei comandi che li usano (profili compose);
+  - `demone` (profilo `demone`): immagine `begrape-demone`, `demone.properties` montato in sola lettura, URL del nodo `http://anvil:8545`.
+  La cache in `.docker-cache/` (nella `.gitignore`) evita di riscaricare dipendenze Maven, base dati di Grype e compilatori solc a ogni esecuzione, e i file creati appartengono all'utente della macchina.
+- `docker/esegui.sh` → unico punto d'ingresso, esegue i container con `--user "$(id -u):$(id -g)"` così `target/` e `out/` non diventano di root:
+
+| Comando | Cosa fa |
+|---|---|
+| `docker/esegui.sh immagini` | build di `begrape-sviluppo` e `begrape-demone` |
+| `docker/esegui.sh grype-db` | `grype db update` nella cache |
+| `docker/esegui.sh test` | `forge build && forge test` in `src/smart-contract/`, poi `mvn -B clean verify` (unit test + soglie JaCoCo) |
+| `docker/esegui.sh it` | avvia `anvil` e `ipfs`, deploy del contratto, `mvn -B verify -Pit` con gli URL dei servizi compose |
+| `docker/esegui.sh copertura` | `forge coverage --report summary` + report JaCoCo |
+| `docker/esegui.sh gas` | benchmark del gas (§9.3), scrive in `docs/gas/` |
+| `docker/esegui.sh demo` | avvia i servizi ed esegue `demo/demo.sh` dentro `sviluppo` |
+| `docker/esegui.sh demone` | avvia il demone in container |
+| `docker/esegui.sh ferma` | `docker compose down` (non cancella i volumi) |
+
+**Conseguenze sul codice**
+- Nessun indirizzo fisso nel codice: URL del nodo, di IPFS, percorso di Grype e indirizzo del registro arrivano da parametro Maven **o** da variabile d'ambiente (`BEGRAPE_URL_NODO`, `BEGRAPE_URL_IPFS`, `BEGRAPE_PERCORSO_GRYPE`, `BEGRAPE_INDIRIZZO_REGISTRO`), con il parametro che prevale. Valori predefiniti: quelli della §7.2.
+- I test di integrazione usano un nodo esterno se è impostata `BEGRAPE_URL_NODO` (caso Docker), altrimenti avviano `anvil` come processo (caso locale). Lo stesso per IPFS con `BEGRAPE_URL_IPFS`.
+- `demo/demo.sh`: se trova `BEGRAPE_URL_NODO` usa i servizi già attivi, altrimenti avvia Anvil e IPFS in locale. Deve dare lo stesso esito nei due modi.
+- Script e percorsi senza assunzioni sulla macchina (niente `/home/...`, niente percorsi assoluti dell'utente).
+- Le immagini non si pubblicano su nessun registro (rnf-30).
 
 ## 4. Struttura del repository
 
@@ -90,7 +134,9 @@ begrape/
 ├── examples/                         progetti di prova (NON pubblicati, rnf-30)
 │   ├── vulnerabile-log4j/            dipende da log4j-core 2.14.1
 │   ├── livello-d/ livello-c/ livello-b/ app-a/   catena a 4 livelli
-├── demo/demo.sh                      scenario completo
+├── docker/                           Dockerfile, Dockerfile.demone, esegui.sh (§3.1)
+├── docker-compose.yml                anvil, ipfs, sviluppo, demone
+├── demo/demo.sh                      scenario completo (locale o Docker)
 └── docs/
     ├── note-implementazione.md       scelte, punti aperti risolti, limiti (C5)
     ├── tracciabilita.md              requisito → codice → test
@@ -292,7 +338,7 @@ Metodi pubblici: registrazione, interrogazione, stato di sicurezza, segnalazione
 
 ### 6.10 Test della libreria
 - Fake in `src/test/java/.../testkit` pubblicati come **test-jar**: `ClientRegistroInMemoria` (stessa semantica del contratto, compresi errori, salti del batch, propagazione con un alert per nodo), `ArchivioInMemoria`, `ScannerFinto`. Plugin e demone li usano in test (rnf-17).
-- Test di integrazione `*IT` con Anvil reale (avviato dal test come processo, porta libera, deploy con il bytecode del wrapper): eseguiti nel profilo `-Pit`, saltati con messaggio chiaro se `anvil` non è nel PATH.
+- Test di integrazione `*IT` con Anvil reale (deploy con il bytecode del wrapper): se è impostata `BEGRAPE_URL_NODO` usano quel nodo (Docker), altrimenti avviano `anvil` come processo su una porta libera (locale). Eseguiti nel profilo `-Pit`, saltati con messaggio chiaro se non c'è né l'una né l'altro.
 - Ogni test di requisito ha `@Tag("rf-XX_YY")` e `@DisplayName` che inizia con l'id.
 
 ## 7. Plugin `begrape-maven-plugin`
@@ -304,6 +350,8 @@ Metodi pubblici: registrazione, interrogazione, stato di sicurezza, segnalazione
 Il Mojo è sottile: legge i parametri, costruisce le dipendenze e delega a `FlussoVerifica` (classe Java normale, testata con i fake). Questo serve anche alla copertura dell'80%.
 
 ### 7.2 Parametri (tutti con valore predefinito: in sola lettura nessuno è obbligatorio, ru-04)
+URL del nodo, URL di IPFS, percorso di Grype e indirizzo del registro si possono dare anche con le variabili d'ambiente della §3.1; il parametro Maven prevale.
+
 | Parametro (`-D`) | Predefinito | Note |
 |---|---|---|
 | `begrape.soglia` | `high` | `low`, `medium`, `high`, `critical`; altro → errore che nomina il parametro (rf-03_01, rf-04_03) |
@@ -379,7 +427,7 @@ Scrive `docs/gas/misure.csv` (`vm.writeLine`, `fs_permissions` in `foundry.toml`
 
 ## 10. Documentazione da consegnare con il codice
 
-- `README.md`: requisiti software, installazione, dichiarazione del plugin nel `pom.xml` (con execution), parametri, chiavi via variabili d'ambiente, demone, riscansione via cron, demo, rigenerazione del wrapper. Dichiarazione (testo di rnf-27): il sistema supporta inventario e monitoraggio richiesti dal CRA ma da solo non ne garantisce la conformità.
+- `README.md`: requisiti software, installazione (con i comandi per Arch Linux), **esecuzione con solo Docker** (tabella di `docker/esegui.sh`), dichiarazione del plugin nel `pom.xml` (con execution), parametri, chiavi via variabili d'ambiente, demone, riscansione via cron, demo, rigenerazione del wrapper. Dichiarazione (testo di rnf-27): il sistema supporta inventario e monitoraggio richiesti dal CRA ma da solo non ne garantisce la conformità.
 - `docs/note-implementazione.md`:
   - risoluzione dei punti aperti dei diagrammi UML: eccezione per purl già presente (`register` vs `registerBatch`), riscansione (`componentCount`/`componentIdAt` + SBOM sintetica), effetto del ritiro (resta visibile, non conta per la soglia, storia dagli eventi), eccezioni di registra/segnala nel flusso (avvisi, non interrompono), segnalazione su componente non registrato (revert `ComponentNotRegistered`, il plugin registra prima le dipendenze), timeout IPFS (`ArchivioNonRaggiungibileException`), gravità Negligible/Unknown (solo report), thread di `suAlert` nel demone (thread del polling di web3j);
   - **limite del falso positivo**: il grafo del registro descrive le dipendenze come registrate, non come Maven le risolve nel singolo progetto (esempio: `D` registrata con log4j-core 2.14.1, il progetto la risolve a 2.17.1 per «vince la dichiarazione più vicina», ma la build fallisce comunque). Scelta accettata;
@@ -436,6 +484,7 @@ Usa la lista dei task per seguire l'avanzamento. Commit dopo ogni punto, messagg
 6. **Demone** con i due canali e test.
 7. **Riscansione**: servizio + `RiscansionaMojo`.
 8. **Esempi e `demo/demo.sh`**, IT con maven-invoker; esegui la demo fino in fondo.
+8b. **Docker** (§3.1): Dockerfile, compose, `docker/esegui.sh`; esegui `immagini`, `test`, `it` e `demo` in Docker e correggi finché danno lo stesso esito del locale. Conviene impostare la configurazione da variabili d'ambiente già dai punti 4–5, così qui resta solo il contorno.
 9. **Benchmark del gas** e `docs/gas/`.
 10. **Copertura**: porta ogni modulo Java e i contratti ≥ 80% righe con test veri (non abbassare mai la soglia, non escludere classi per raggiungerla, tranne il wrapper generato).
 11. **Documentazione**: README, note di implementazione, tracciabilità.
@@ -446,16 +495,18 @@ Usa la lista dei task per seguire l'avanzamento. Commit dopo ogni punto, messagg
 - `forge build && forge test && forge coverage` verdi in `src/smart-contract/`, contratti ≥ 80% righe.
 - `mvn -B clean verify` verde con le soglie JaCoCo attive; `mvn -B verify -Pit` verde con Anvil, Grype e IPFS attivi.
 - `demo/demo.sh` termina con codice 0 e tutti i passi di §9.2 corrispondono all'atteso.
+- **Con solo Docker**, da un clone pulito: `docker/esegui.sh immagini`, `grype-db`, `test`, `it`, `demo` terminano con codice 0 e danno gli stessi risultati dell'esecuzione locale. Dopo l'esecuzione nessun file del repo appartiene a root.
 - `docs/tracciabilita.md` copre tutti i 61 rf Must e i 23 rnf Must.
 - `git grep` non trova chiavi private (cerca `0x` seguito da 64 caratteri esadecimali al di fuori dei test che usano chiavi fittizie generate).
 - Nessun TODO aperto su un requisito Must.
 
 ## 14. Regole per Claude Code
 
-- Comandi: contratti `cd src/smart-contract && forge build && forge test -vv`; Java `mvn -B verify` (unit), `mvn -B verify -Pit` (integrazione); copertura `mvn -B verify jacoco:report` e `forge coverage --report summary`.
+- Comandi locali: contratti `cd src/smart-contract && forge build && forge test -vv`; Java `mvn -B verify` (unit), `mvn -B verify -Pit` (integrazione); copertura `mvn -B verify jacoco:report` e `forge coverage --report summary`.
+- Comandi Docker: `docker/esegui.sh <comando>` (tabella in §3.1). Ogni volta che aggiungi un tipo di test o un passo della demo, verifica che giri anche lì.
 - Test prima dell'implementazione dove possibile (TDD, scelta del gruppo).
 - Mai indebolire un test o una soglia per farli passare; se un requisito è irraggiungibile, scrivilo in `docs/note-implementazione.md` con il motivo.
-- Mai committare chiavi, `.env`, cartelle `broadcast/` con chiavi, `out/` e `cache/` di Foundry, `target/`.
+- Mai committare chiavi, `.env`, cartelle `broadcast/` con chiavi, `out/` e `cache/` di Foundry, `target/`, `.docker-cache/`.
 - Il `pom.xml` alla radice è un parent con `packaging=pom`: Maven non compila `src/` della radice, quindi `src/smart-contract/` convive con i moduli Java senza conflitti. Non spostarlo.
 - Non aggiungere funzionalità fuori dalla §11.
 - Messaggi a chi usa il sistema: italiano, causa + azione (rnf-16).
