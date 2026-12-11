@@ -514,7 +514,7 @@ Usa la lista dei task per seguire l'avanzamento. Commit dopo ogni punto, messagg
 
 ## Stato
 
-Aggiornato il 10/12/2026, a fine sessione. Tutti i punti 1–12 della §12 sono fatti, con un commit per punto sul branch `dev`.
+Aggiornato il 10/12/2026, a fine sessione. Tutti i punti 1–12 della §12 sono fatti, con un commit per punto sul branch `claude-dev`.
 
 **Fatto**
 - **Contratto** `src/smart-contract/BeGrapeLedger.sol`, quello del gruppo.
