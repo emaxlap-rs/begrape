@@ -15,7 +15,7 @@ CHIAVE_ADMIN="$(cast wallet private-key "$MNEMONICO" 0)"
 CHIAVE_REGISTRANTE="$(cast wallet private-key "$MNEMONICO" 1)"
 CHIAVE_SEGNALATORE="$(cast wallet private-key "$MNEMONICO" 2)"
 
-GRUPPO="pkg:maven/it.poliba.begrape.esempi"
+GRUPPO="pkg:maven/it.team34.begrape.esempi"
 D="$GRUPPO/livello-d@1.0.0?type=jar"
 C="$GRUPPO/livello-c@1.0.0?type=jar"
 B="$GRUPPO/livello-b@1.0.0?type=jar"
@@ -43,7 +43,7 @@ esito_build() { # file-di-log comando...
     if "$@" >"$log" 2>&1; then echo SUCCESSO; else echo FALLITA; fi
 }
 contiene() { grep -qF -- "$2" "$1" && echo si || echo no; }
-strumento() { java -cp "$RADICE/begrape-daemon/target/begrape-daemon.jar" it.poliba.begrape.cli.StrumentoBeGrape "$@"; }
+strumento() { java -cp "$RADICE/begrape-daemon/target/begrape-daemon.jar" it.team34.begrape.cli.StrumentoBeGrape "$@"; }
 
 # ---------------------------------------------------------------------------------------------------------------
 passo 1 "nodo, IPFS, deploy del registro e ruoli"

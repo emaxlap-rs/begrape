@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
-  <groupId>it.poliba.begrape</groupId>
+  <groupId>it.team34.begrape</groupId>
   <artifactId>begrape-parent</artifactId>
   <version>1.0.0</version>
   <packaging>pom</packaging>
@@ -54,12 +54,12 @@
         <scope>import</scope>
       </dependency>
       <dependency>
-        <groupId>it.poliba.begrape</groupId>
+        <groupId>it.team34.begrape</groupId>
         <artifactId>begrape-core</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
-        <groupId>it.poliba.begrape</groupId>
+        <groupId>it.team34.begrape</groupId>
         <artifactId>begrape-core</artifactId>
         <version>${project.version}</version>
         <type>test-jar</type>
@@ -179,7 +179,7 @@
         <configuration>
           <excludes>
             <!-- wrapper generato da web3j: unica esclusione ammessa -->
-            <exclude>it/poliba/begrape/registro/contratto/**</exclude>
+            <exclude>it/team34/begrape/registro/contratto/**</exclude>
           </excludes>
         </configuration>
         <executions>

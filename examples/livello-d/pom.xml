@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <!-- Progetto di prova della catena a 4 livelli: mai pubblicato (rnf-30) -->
-  <groupId>it.poliba.begrape.esempi</groupId>
+  <groupId>it.team34.begrape.esempi</groupId>
   <artifactId>livello-d</artifactId>
   <version>1.0.0</version>
 
@@ -32,7 +32,7 @@
   <build>
     <plugins>
       <plugin>
-        <groupId>it.poliba.begrape</groupId>
+        <groupId>it.team34.begrape</groupId>
         <artifactId>begrape-maven-plugin</artifactId>
         <version>1.0.0</version>
         <executions>

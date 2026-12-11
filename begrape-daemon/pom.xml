@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent>
-    <groupId>it.poliba.begrape</groupId>
+    <groupId>it.team34.begrape</groupId>
     <artifactId>begrape-parent</artifactId>
     <version>1.0.0</version>
   </parent>
@@ -13,7 +13,7 @@
 
   <dependencies>
     <dependency>
-      <groupId>it.poliba.begrape</groupId>
+      <groupId>it.team34.begrape</groupId>
       <artifactId>begrape-core</artifactId>
     </dependency>
     <dependency>
@@ -24,7 +24,7 @@
       <scope>runtime</scope>
     </dependency>
     <dependency>
-      <groupId>it.poliba.begrape</groupId>
+      <groupId>it.team34.begrape</groupId>
       <artifactId>begrape-core</artifactId>
       <type>test-jar</type>
       <scope>test</scope>
@@ -51,7 +51,7 @@
               <createDependencyReducedPom>false</createDependencyReducedPom>
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                  <mainClass>it.poliba.begrape.demone.Principale</mainClass>
+                  <mainClass>it.team34.begrape.demone.Principale</mainClass>
                 </transformer>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
               </transformers>

@@ -23,7 +23,7 @@ contract GasBenchmark is Test {
     }
 
     function _purl(uint256 i) internal pure returns (string memory) {
-        return string.concat("pkg:maven/it.poliba.bench/c", vm.toString(i), "@1.0.0?type=jar");
+        return string.concat("pkg:maven/it.team34.bench/c", vm.toString(i), "@1.0.0?type=jar");
     }
 
     function _grafo(uint256 n, bool catena) internal pure returns (BeGrapeLedger.ComponentRegistration[] memory g) {

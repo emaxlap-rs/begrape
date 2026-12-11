@@ -89,7 +89,7 @@ Dichiarazione nel `pom.xml` del progetto: poi basta `mvn verify`.
 
 ```xml
 <plugin>
-  <groupId>it.poliba.begrape</groupId>
+  <groupId>it.team34.begrape</groupId>
   <artifactId>begrape-maven-plugin</artifactId>
   <version>1.0.0</version>
   <executions>
@@ -125,7 +125,7 @@ BEGRAPE_CHIAVE_REGISTRANTE=0x... BEGRAPE_CHIAVE_SEGNALATORE=0x... mvn verify
 Rianalizza con Grype tutti i componenti registrati e segnala le vulnerabilità nuove; non serve un progetto:
 
 ```cron
-0 3 * * * BEGRAPE_CHIAVE_SEGNALATORE=... mvn -B -q it.poliba.begrape:begrape-maven-plugin:1.0.0:riscansiona
+0 3 * * * BEGRAPE_CHIAVE_SEGNALATORE=... mvn -B -q it.team34.begrape:begrape-maven-plugin:1.0.0:riscansiona
 ```
 
 ## Libreria
@@ -145,7 +145,7 @@ try (BeGrape bg = BeGrape.builder()
 Nessuna dipendenza da Maven. Una piccola riga di comando è inclusa:
 
 ```bash
-java -cp begrape-daemon/target/begrape-daemon.jar it.poliba.begrape.cli.StrumentoBeGrape stato|verifica <purl>
+java -cp begrape-daemon/target/begrape-daemon.jar it.team34.begrape.cli.StrumentoBeGrape stato|verifica <purl>
 BEGRAPE_CHIAVE_SEGNALATORE=0x... java -cp ... StrumentoBeGrape segnala <purl> <id> <gravità> | ritira <purl> <id>
 ```
 

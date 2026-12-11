@@ -120,7 +120,7 @@ Il secondo modo non sostituisce il primo: `mvn -B verify` in locale deve continu
 begrape/
 ├── CLAUDE.md
 ├── README.md                         installazione, uso, demo
-├── pom.xml                           parent it.poliba.begrape:begrape-parent
+├── pom.xml                           parent it.team34.begrape:begrape-parent
 ├── src/smart-contract/               CONTRATTO GIÀ SCRITTO DAL GRUPPO (non spostare)
 │   ├── <contratto esistente>.sol     es. SbomRegistry.sol
 │   ├── foundry.toml                  se manca, crealo qui (src/test/script relativi a questa cartella),
@@ -143,7 +143,7 @@ begrape/
     └── gas/                          CSV e tabella delle misure (rnf-34)
 ```
 
-`groupId` `it.poliba.begrape`, package radice `it.poliba.begrape`. Codice, commenti, messaggi d'errore e log in **italiano**; identificatori del contratto in inglese.
+`groupId` `it.team34.begrape`, package radice `it.team34.begrape`. Codice, commenti, messaggi d'errore e log in **italiano**; identificatori del contratto in inglese.
 
 ## 5. Contratto `SbomRegistry` (già scritto, in `src/smart-contract/`)
 
@@ -221,7 +221,7 @@ Copri almeno: registrazione e campi (06_01), `register` su purl esistente → re
 `script/Deploy.s.sol`: deploy con l'account 0 di Anvil. Su un Anvil appena avviato il primo contratto dell'account 0 finisce all'indirizzo **`0x5FbDB2315678afecb367f032d93F642f64180aa3`**: usalo come **valore predefinito** di `indirizzoRegistro` nel plugin (così in sola lettura nessun parametro è obbligatorio, ru-04). `script/ConcediRuoli.s.sol`: `REGISTRANT_ROLE` all'account 1, `REPORTER_ROLE` all'account 2 (indirizzi da variabili d'ambiente). Le chiavi si prendono dall'output di `anvil` e si passano da variabile d'ambiente: **mai scritte in file del repo**.
 
 ### 5.6 Wrapper Java
-Genera il wrapper web3j dall'ABI e dal bytecode prodotti da `forge build` in `src/smart-contract/out/<Contratto>.sol/<Contratto>.json` (codegen di web3j, package `it.poliba.begrape.registro.contratto`) e **committalo**, così la build Java non richiede Foundry. Annota in README il comando per rigenerarlo.
+Genera il wrapper web3j dall'ABI e dal bytecode prodotti da `forge build` in `src/smart-contract/out/<Contratto>.sol/<Contratto>.json` (codegen di web3j, package `it.team34.begrape.registro.contratto`) e **committalo**, così la build Java non richiede Foundry. Annota in README il comando per rigenerarlo.
 
 ## 6. Libreria `begrape-core`
 
@@ -229,7 +229,7 @@ Genera il wrapper web3j dall'ABI e dal bytecode prodotti da `forge build` in `sr
 I servizi dipendono **solo da interfacce**; sostituire scanner, archivio o client blockchain non tocca le classi dei servizi.
 
 ```
-it.poliba.begrape
+it.team34.begrape
 ├── BeGrape                       facciata pubblica + builder (rf-05_01, rf-05_02)
 ├── dominio/   Componente, RichiestaRegistrazione, Vulnerabilita, Segnalazione, StatoSicurezza,
 │              Alert, Gravita, OrigineVulnerabilita {SCANNER, REGISTRO}, EsitoVerifica
