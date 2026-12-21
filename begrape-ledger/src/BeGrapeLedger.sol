@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.9.0;
+pragma solidity ^0.8.28;
 
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 /// @title Registro BeGrape
 
@@ -124,7 +125,7 @@ contract BeGrapeLedger is AccessControl {
             revert AlreadyRegistered(id);
         }
         c.registrant = msg.sender;
-        c.registeredAt = uint40(block.timestamp);
+        c.registeredAt = SafeCast.toUint40(block.timestamp);
         if (sbomHash != bytes32(0)) {
             c.sbomHash = sbomHash;
         }
@@ -252,7 +253,7 @@ contract BeGrapeLedger is AccessControl {
             c.vulnerabilities.push(Vulnerability({
                 id: vulnId,
                 reporter: msg.sender,
-                reportedAt: uint40(block.timestamp),
+                reportedAt: SafeCast.toUint40(block.timestamp),
                 withdrawnAt: 0,
                 severity: severity,
                 withdrawn: false
@@ -264,7 +265,7 @@ contract BeGrapeLedger is AccessControl {
                 revert AlreadyReported(componentId, vulnId);
             }
             v.reporter = msg.sender;
-            v.reportedAt = uint40(block.timestamp);
+            v.reportedAt = SafeCast.toUint40(block.timestamp);
             v.severity = severity;
             v.withdrawnAt = 0;
             v.withdrawn = false;
@@ -290,7 +291,7 @@ contract BeGrapeLedger is AccessControl {
             revert AlreadyWithdrawn(componentId, vulnId);
         }
         v.withdrawn = true;
-        v.withdrawnAt = uint40(block.timestamp);
+        v.withdrawnAt = SafeCast.toUint40(block.timestamp);
 
         emit VulnerabilityWithdrawn(componentId, vulnId, msg.sender);
     }
