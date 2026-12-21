@@ -43,6 +43,7 @@ contract BeGrapeLedger is AccessControl {
         string purl;
         string license;
         bytes32 sbomHash;
+        string sbomRef; //riferimento alla SBOM off-chain
         bytes32[] deps;
     }
 
@@ -52,7 +53,8 @@ contract BeGrapeLedger is AccessControl {
         address indexed registrant,
         string purl,
         string license,
-        bytes32 sbomHash
+        bytes32 sbomHash,
+        string sbomRef
     );
 
     event VulnerabilityReported(
@@ -115,6 +117,7 @@ contract BeGrapeLedger is AccessControl {
         string calldata purl,
         string calldata license,
         bytes32 sbomHash,
+        string calldata sbomRef,
         bytes32[] calldata deps,
         bool skipExisting
     ) private returns (bytes32 id, bool created) {
@@ -129,6 +132,7 @@ contract BeGrapeLedger is AccessControl {
         if (sbomHash != bytes32(0)) {
             c.sbomHash = sbomHash;
         }
+        { // block: libera gli slot dello stack prima dell'emit (evita "stack too deep" con sbomRef)
         // Insieme delle dipendenze già viste (transient storage), solo se possono esserci duplicati
         bytes32 seenKey = deps.length > 1 ? _freshKey() : bytes32(0);
         for (uint256 i = 0; i < deps.length; i++) {
@@ -146,7 +150,8 @@ contract BeGrapeLedger is AccessControl {
             c.dependencies.push(depId);
             d.dependents.push(id);
         }
-        emit ComponentRegistered(id, msg.sender, purl, license, sbomHash);
+        }
+        emit ComponentRegistered(id, msg.sender, purl, license, sbomHash, sbomRef);
         created = true;
     }
 
@@ -217,9 +222,10 @@ contract BeGrapeLedger is AccessControl {
         string calldata purl,
         string calldata license,
         bytes32 sbomHash,
+        string calldata sbomRef,
         bytes32[] calldata deps
     ) external onlyRole(REGISTRANT_ROLE) returns (bytes32 id) {
-        (id, ) = _register(purl, license, sbomHash, deps, false);
+        (id, ) = _register(purl, license, sbomHash, sbomRef, deps, false);
     }
 
     function registerBatch(
@@ -227,7 +233,7 @@ contract BeGrapeLedger is AccessControl {
     ) external onlyRole(REGISTRANT_ROLE) returns (uint256 registered) {
         for (uint256 i = 0; i < registrations.length; i++) {
             ComponentRegistration calldata r = registrations[i];
-            (, bool isNew) = _register(r.purl, r.license, r.sbomHash, r.deps, true);
+            (, bool isNew) = _register(r.purl, r.license, r.sbomHash, r.sbomRef, r.deps, true);
             if (isNew) {
                 registered++;
             }
