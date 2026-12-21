@@ -3,3 +3,4 @@
 .docker-cache
 docs
 examples
+.idea/

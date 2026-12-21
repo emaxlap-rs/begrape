@@ -20,8 +20,12 @@
     <modules>
         <module>begrape-core</module>
         <module>begrape-maven-plugin</module>
-        <module>begrape-notification-daemon</module>
+        <module>begrape-daemon</module>
     </modules>
+
+    <properties>
+        <maven.compiler.release>21</maven.compiler.release>
+    </properties>
 
     <build>
         <!-- Configurazione dei plugin per i package figli -->
@@ -76,6 +80,7 @@
                         <id>java-21</id>
                         <goals><goal>enforce</goal></goals>
                         <configuration>
+			    <skipErrorNoDescriptorsFound>true</skipErrorNoDescriptorsFound>
                             <rules>
                                 <requireJavaVersion>
                                     <version>[21,)</version>
@@ -162,7 +167,7 @@
             <dependency>
                 <groupId>org.web3j</groupId>
                 <artifactId>core</artifactId>
-                <version>6.1.0</version>
+                <version>6.2.0</version>
             </dependency>
             <dependency>
                 <groupId>org.cyclonedx</groupId>
