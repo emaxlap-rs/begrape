@@ -1,0 +1,6 @@
+**/target/
+.dockercache/
+.env
+*.key
+*.iml
+.copilot-plugin

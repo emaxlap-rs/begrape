@@ -2,7 +2,5 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/begrape-ledger" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/begrape-ledger/lib/forge-std" vcs="Git" />
   </component>
 </project>

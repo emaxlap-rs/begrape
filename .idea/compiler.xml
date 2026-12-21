@@ -6,7 +6,9 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
-        <module name="begrape" />
+        <module name="begrape-notification-daemon" />
+        <module name="begrape-core" />
+        <module name="begrape-maven-plugin" />
       </profile>
     </annotationProcessing>
   </component>
