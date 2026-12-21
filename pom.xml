@@ -25,6 +25,8 @@
 
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <jacoco.threshold>0.8</jacoco.threshold>
     </properties>
 
     <build>
@@ -80,7 +82,6 @@
                         <id>java-21</id>
                         <goals><goal>enforce</goal></goals>
                         <configuration>
-			    <skipErrorNoDescriptorsFound>true</skipErrorNoDescriptorsFound>
                             <rules>
                                 <requireJavaVersion>
                                     <version>[21,)</version>
@@ -127,7 +128,7 @@
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <minimum>0.8</minimum>
+                                            <minimum>${jacoco.threshold}</minimum>
                                         </limit>
                                     </limits>
                                 </rule>
