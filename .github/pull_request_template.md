@@ -2,7 +2,8 @@
 `Closes #<ID_DELLA_ISSUE>`
 
 ## Aggiunte
-<BREVE_DESCRIZIONE_DELLE_MODIFICHE_APPORTATE>
+<BREVE_DESCRIZIONE_DELLE_MODIFICHE_APPORTATE>.
+
 Incollare qui i criteri di accettazione (incluse le caselle spuntabili). Per ogni punto inserire riferimenti alle aggiunte/modifiche che lo soddisfano. 
 
 ## Definition of Done
