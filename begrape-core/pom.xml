@@ -56,28 +56,34 @@
     </build>
 
     <profiles>
+        <!-- Rigenera il wrapper del contratto: begrape-ledger/script/generate-wrapper.sh -->
         <profile>
             <id>wrapper</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.web3j</groupId>
+                    <artifactId>codegen</artifactId>
+                    <version>6.2.0</version>
+                </dependency>
+            </dependencies>
             <build>
                 <plugins>
                     <plugin>
-                        <groupId>org.web3j</groupId>
-                        <artifactId>web3j-maven-plugin</artifactId>
-                        <version>6.1.0</version>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.6.3</version>
                         <configuration>
-                            <packageName>it.team34.begrape.registry.contract</packageName>
-                            <pathPrefixes>
-                                <pathPrefix>@openzeppelin=../lib/openzeppelin-contracts</pathPrefix>
-                            </pathPrefixes>
-                            <soliditySourceFiles>
-                                <directory>${project.basedir}/../begrape-ledger/src</directory>
-                            </soliditySourceFiles>
-                            <contract>
-                                <includes>
-                                    <include>BeGrapeLedger</include>
-                                </includes>
-                            </contract>
-                            <sourceDestination>${project.basedir}/src/main/java</sourceDestination>
+                            <mainClass>org.web3j.codegen.SolidityFunctionWrapperGenerator</mainClass>
+                            <arguments>
+                                <argument>-a</argument>
+                                <argument>${project.basedir}/../begrape-ledger/out/BeGrapeLedger.abi</argument>
+                                <argument>-b</argument>
+                                <argument>${project.basedir}/../begrape-ledger/out/BeGrapeLedger.bin</argument>
+                                <argument>-o</argument>
+                                <argument>${project.basedir}/src/main/java</argument>
+                                <argument>-p</argument>
+                                <argument>it.team34.begrape.registry.contract</argument>
+                            </arguments>
                         </configuration>
                     </plugin>
                 </plugins>
