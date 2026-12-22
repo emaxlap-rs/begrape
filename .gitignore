@@ -1,0 +1,9 @@
+**/target/
+.docker-cache/
+.env
+*.key
+*.iml
+.copilot-plugin
+begrape-ledger/broadcast/
+demo/out/
+.idea/
