@@ -17,9 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@link SbomDocument} to CycloneDX 1.7 JSON (rf-01_01, rnf-26).
- * Only purl, name, version, license and dependency edges:
- * no authors, manufacturers or contacts (rnf-29).
+ * Conversione da {@link SbomDocument} a CycloneDX 1.7 JSON (rf-01_01, rnf-26).
+ * Solo PURL, nome, versione, licenze e relazioni di dipendenza:
+ * nessun autore, produttore o contatto (rnf-29).
  */
 public final class SbomWriter {
 
@@ -90,10 +90,13 @@ public final class SbomWriter {
 
         if (license != null && !"NOASSERTION".equals(license)) {
             LicenseChoice choice = new LicenseChoice();
-            License l = new License();
+            // Ricostruisce le singole licenze del componente.
+            for (String value : license.split("; ")) {
+                License l = new License();
+                l.setName(value);
+                choice.addLicense(l);
+            }
 
-            l.setName(license);
-            choice.addLicense(l);
             c.setLicenses(choice);
         }
 

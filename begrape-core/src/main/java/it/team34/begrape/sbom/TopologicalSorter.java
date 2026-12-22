@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Kahn's algorithm: each node follows its dependencies (rf-06_04).
- * Edges pointing to absent nodes are ignored.
+ * Algoritmo di Kahn: ogni nodo segue le proprie dipendenze (rf-06_04).
+ * Gli archi diretti verso nodi assenti vengono ignorati.
  */
 public final class TopologicalSorter {
 

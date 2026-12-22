@@ -19,8 +19,8 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * CycloneDX JSON to {@link SbomDocument} (rf-01_04).
- * Components without a valid purl are skipped with a warning.
+ * Conversione da CycloneDX JSON a {@link SbomDocument} (rf-01_04).
+ * I componenti privi di un PURL valido vengono esclusi con un avviso.
  */
 public final class SbomReader {
 
@@ -116,28 +116,31 @@ public final class SbomReader {
             return "NOASSERTION";
         }
 
+        List<String> licenses = new ArrayList<>();
+
+        // Raccoglie tutte le licenze e le espressioni disponibili.
         for (var item : choice.getItems()) {
             if (item.getExpression() != null) {
-                return item.getExpression().getValue();
-            }
-        }
+                String expression = item.getExpression().getValue();
 
-        for (var item : choice.getItems()) {
+                if (expression != null && !expression.isBlank()) {
+                    licenses.add(expression);
+                }
+            }
+
             var license = item.getLicense();
 
             if (license != null) {
-                if (license.getId() != null) {
-                    return license.getId();
+                if (license.getId() != null && !license.getId().isBlank()) {
+                    licenses.add(license.getId());
+                } else if (license.getName() != null && !license.getName().isBlank()) {
+                    licenses.add(license.getName());
                 }
-
-                if (license.getName() != null) {
-                    return license.getName();
-                }
-
-                return "NOASSERTION";
             }
         }
 
-        return "NOASSERTION";
+        return licenses.isEmpty()
+                ? "NOASSERTION"
+                : String.join("; ", licenses);
     }
 }

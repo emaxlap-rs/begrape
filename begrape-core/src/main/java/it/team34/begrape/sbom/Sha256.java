@@ -4,7 +4,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** SHA-256 in lowercase hexadecimal (rf-06_06, rf-11_01). */
+/** SHA-256 in esadecimale minuscolo (rf-06_06, rf-11_01). */
 public final class Sha256 {
 
     private Sha256() {

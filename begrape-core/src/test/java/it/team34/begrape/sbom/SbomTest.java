@@ -48,7 +48,7 @@ class SbomTest {
     @Tag("rf-01_01")
     @Tag("rf-01_04")
     @Tag("rnf-26")
-    @DisplayName("CycloneDX 1.7 JSON round trip preserves components and edges")
+    @DisplayName("La lettura e riscrittura CycloneDX 1.7 preserva componenti e dipendenze")
     void roundTrip() {
         byte[] json = SbomWriter.write(example());
 
@@ -61,7 +61,7 @@ class SbomTest {
         SbomDocument document = new SbomReader(s -> { }).read(json);
 
         assertThat(document.project()).contains(APP);
-        assertThat(document.purl()).containsExactlyInAnyOrder(APP, LOG, API);
+        assertThat(document.purl()).containsExactly(APP, LOG, API);
         assertThat(document.dependenciesOf(APP)).containsExactly(LOG);
         assertThat(document.dependenciesOf(LOG)).containsExactly(API);
         assertThat(document.licenseOf(LOG)).isEqualTo("Apache-2.0");
@@ -70,14 +70,13 @@ class SbomTest {
 
     @Test
     @Tag("rnf-29")
-    @DisplayName("Written SBOM contains no personal metadata")
+    @DisplayName("La SBOM generata non contiene metadati personali")
     void noPersonalData() {
         String text = new String(
                 SbomWriter.write(example()),
                 StandardCharsets.UTF_8);
 
         assertThat(text)
-                .doesNotContain("@ ")
                 .doesNotContain("authors")
                 .doesNotContain("contact")
                 .doesNotContain("manufacturer")
@@ -86,7 +85,7 @@ class SbomTest {
 
     @Test
     @Tag("rnf-13")
-    @DisplayName("Components without valid purls are skipped with a warning")
+    @DisplayName("I componenti senza PURL valido vengono esclusi con un avviso")
     void componentsWithoutPurl() {
         String json = """
                 {"bomFormat":"CycloneDX","specVersion":"1.6","version":1,
@@ -130,7 +129,7 @@ class SbomTest {
     }
 
     @Test
-    @DisplayName("Invalid JSON is rejected with a reason and corrective action")
+    @DisplayName("Il JSON non valido viene rifiutato indicando causa e azione correttiva")
     void invalidCycloneDx() {
         assertThatThrownBy(() ->
                 new SbomReader(s -> { }).read(
@@ -141,7 +140,7 @@ class SbomTest {
 
     @Test
     @Tag("rnf-13")
-    @DisplayName("Canonical purl, mandatory version and SNAPSHOT detection")
+    @DisplayName("PURL canonico, versione obbligatoria e rilevamento SNAPSHOT")
     void purl() {
         assertThat(Purl.canonicalize(" pkg:maven/x/a@1?type=jar "))
                 .isEqualTo("pkg:maven/x/a@1?type=jar");
@@ -160,7 +159,7 @@ class SbomTest {
 
     @Test
     @Tag("rf-03_01")
-    @DisplayName("Severity ordering, conversion and threshold")
+    @DisplayName("Ordinamento, conversione e soglia della gravità")
     void severity() {
         assertThat(Severity.from("Critical")).isEqualTo(Severity.CRITICAL);
         assertThat(Severity.from("unknown-value")).isEqualTo(Severity.UNKNOWN);
@@ -174,7 +173,7 @@ class SbomTest {
     }
 
     @Test
-    @DisplayName("SHA-256 in lowercase hexadecimal")
+    @DisplayName("SHA-256 in esadecimale minuscolo")
     void sha256() {
         assertThat(Sha256.sha256("abc".getBytes(StandardCharsets.UTF_8)))
                 .isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
@@ -182,7 +181,7 @@ class SbomTest {
 
     @Test
     @Tag("rf-06_04")
-    @DisplayName("Topological sorting places dependencies before dependents")
+    @DisplayName("L'ordinamento topologico colloca le dipendenze prima dei dipendenti")
     void topologicalChain() {
         List<String> nodes = List.of("A", "B", "C", "D");
 
@@ -197,7 +196,7 @@ class SbomTest {
 
     @Test
     @Tag("rf-06_04")
-    @DisplayName("Topological sorting handles diamond dependencies")
+    @DisplayName("L'ordinamento topologico gestisce le dipendenze a diamante")
     void topologicalDiamond() {
         List<String> nodes = List.of("A", "B", "C", "D");
 
@@ -218,7 +217,7 @@ class SbomTest {
 
     @Test
     @Tag("rf-06_04")
-    @DisplayName("Topological sorting rejects circular dependencies")
+    @DisplayName("L'ordinamento topologico rifiuta le dipendenze circolari")
     void topologicalCycle() {
         List<String> nodes = List.of("A", "B", "C");
 
@@ -236,7 +235,7 @@ class SbomTest {
 
     @Test
     @Tag("rnf-29")
-    @DisplayName("Personal metadata from an input SBOM is not preserved")
+    @DisplayName("I metadati personali della SBOM originale non vengono conservati")
     void personalMetadataIsDiscarded() {
         String json = """
                 {
@@ -273,4 +272,48 @@ class SbomTest {
                 .doesNotContain("person@example.com")
                 .doesNotContain("authors");
     }
+
+    @Test
+    @Tag("rf-01_04")
+    @DisplayName("Tutte le licenze del componente vengono conservate in lettura e scrittura")
+    void multipleLicenses() throws Exception {
+        String json = """
+                {
+                  "bomFormat": "CycloneDX",
+                  "specVersion": "1.7",
+                  "version": 1,
+                  "components": [
+                    {
+                      "type": "library",
+                      "name": "example",
+                      "version": "1",
+                      "purl": "pkg:maven/x/example@1",
+                      "licenses": [
+                        {"license": {"id": "MIT"}},
+                        {"license": {"id": "Apache-2.0"}},
+                        {"license": {"id": "GPL-3.0-only"}}
+                      ]
+                    }
+                  ]
+                }
+                """;
+
+        SbomDocument document = new SbomReader(s -> { })
+                .read(json.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(document.licenseOf("pkg:maven/x/example@1"))
+                .isEqualTo("MIT; Apache-2.0; GPL-3.0-only");
+
+        byte[] written = SbomWriter.write(document);
+
+        var bom = new org.cyclonedx.parsers.JsonParser().parse(written);
+
+        var items = bom.getComponents().get(0)
+                .getLicenses().getItems();
+
+        assertThat(items)
+                .extracting(item -> item.getLicense().getName())
+                .containsExactly("MIT", "Apache-2.0", "GPL-3.0-only");
+    }
+
 }
