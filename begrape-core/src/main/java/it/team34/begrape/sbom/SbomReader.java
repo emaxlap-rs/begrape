@@ -1,8 +1,8 @@
 package it.team34.begrape.sbom;
 
-import it.team34.begrape.domain.SbomDocument;
-import it.team34.begrape.domain.Purl;
-import it.team34.begrape.error.InvalidSbomException;
+import it.team34.begrape.types.SbomDocument;
+import it.team34.begrape.types.Purl;
+import it.team34.begrape.errors.InvalidSbomException;
 import org.cyclonedx.exception.ParseException;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;

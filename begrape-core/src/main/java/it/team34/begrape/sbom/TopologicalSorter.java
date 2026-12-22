@@ -1,6 +1,6 @@
 package it.team34.begrape.sbom;
 
-import it.team34.begrape.error.InvalidSbomException;
+import it.team34.begrape.errors.InvalidSbomException;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
