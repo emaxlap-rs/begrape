@@ -44,10 +44,10 @@ case "${1:-}" in
         services
         dev "${with_services[@]}" "$deploy && mvn -B verify -Pit"
         ;;
-    coverage)
-        dev "cd begrape-ledger && forge coverage --report summary && cd .. && mvn -B verify jacoco:report \
-            && for m in begrape-core begrape-maven-plugin begrape-notification-daemon; do echo \"\$m: \$m/target/site/jacoco/index.html\"; done"
-        ;;
+        coverage)
+            dev "cd begrape-ledger && forge coverage --report summary --no-match-contract GasBenchmark && cd .. && mvn -B verify jacoco:report \
+                && for m in begrape-core begrape-maven-plugin begrape-daemon; do echo \"\$m: \$m/target/site/jacoco/index.html\"; done"
+            ;;
     stop)
         compose --profile services --profile tools down
         ;;
