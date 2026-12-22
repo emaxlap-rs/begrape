@@ -1,6 +1,6 @@
 package it.team34.begrape.interfaces;
 
-/** Archivio off-chain delle SBOM (rf-06_05). */
+/** Archivio fuori catena delle SBOM (rf-06_05). */
 public interface SbomArchive {
 
     /** Salva i byte e restituisce il riferimento (ad es. ipfs://CID). */

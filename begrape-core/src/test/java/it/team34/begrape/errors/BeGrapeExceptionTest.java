@@ -15,7 +15,7 @@ class BeGrapeExceptionTest {
 
     @Test
     @Tag("rnf-16")
-    @DisplayName("rnf-16 every errors message carries the reason and the corrective action")
+    @DisplayName("rnf-16 every error message carries the reason and the corrective action")
     void messageFormat() {
         List<BeGrapeException> errors = List.of(
                 new ArchiveUnreachableException("http://ipfs"),

@@ -6,7 +6,7 @@ import it.team34.begrape.errors.InvalidPurlException;
 
 import java.util.Locale;
 
-/** Normalizzazione dei purl (rnf-13): la libreria calcola sempre l'id on-chain dalla forma canonica. */
+/** Normalizzazione dei purl (rnf-13): la libreria calcola sempre l'id in catena dalla forma canonica. */
 public final class Purl {
 
     private Purl() {

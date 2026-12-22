@@ -1,6 +1,6 @@
 package it.team34.begrape.errors;
 
-/** Archivio off-chain non raggiungibile o in timeout (rnf-06). */
+/** Archivio fuori catena non raggiungibile o in timeout (rnf-06). */
 public class ArchiveUnreachableException extends BeGrapeException {
     public ArchiveUnreachableException(String url) {
         this(url, null);
