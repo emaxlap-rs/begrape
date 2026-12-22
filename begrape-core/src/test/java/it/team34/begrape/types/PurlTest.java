@@ -12,7 +12,7 @@ class PurlTest {
 
     @Test
     @Tag("rnf-13")
-    @DisplayName("rnf-13 canonical purl, mandatory version, SNAPSHOT recognized")
+    @DisplayName("rnf-13 purl canonico, versione obbligatoria, SNAPSHOT riconosciuto")
     void purl() {
         assertThat(Purl.canonicalize(" pkg:maven/x/a@1?type=jar ")).isEqualTo("pkg:maven/x/a@1?type=jar");
         assertThat(Purl.isValid("pkg:maven/x/a@1")).isTrue();

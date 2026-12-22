@@ -21,7 +21,7 @@ class DomainModelTest {
 
     @Test
     @Tag("rf-01_04")
-    @DisplayName("rf-01_04 SbomDocument keeps insertion order, applies defaults and is immutable")
+    @DisplayName("rf-01_04 SbomDocument conserva l'ordine di inserimento, applica i valori predefiniti ed è immutabile")
     void sbomDocument() {
         Map<String, String> licenses = new LinkedHashMap<>();
         licenses.put(B, "MIT");
@@ -41,7 +41,7 @@ class DomainModelTest {
     }
 
     @Test
-    @DisplayName("Component and RegistrationRequest copy their dependencies")
+    @DisplayName("Component e RegistrationRequest copiano le proprie dipendenze")
     void defensiveCopies() {
         List<String> dependencies = new ArrayList<>(List.of(B));
         Component component = new Component(A, "MIT", "0x1", Instant.EPOCH, Optional.empty(), Optional.empty(), dependencies);
@@ -56,7 +56,7 @@ class DomainModelTest {
 
     @Test
     @Tag("rf-10_01")
-    @DisplayName("rf-10_01 a withdrawn report is no longer active")
+    @DisplayName("rf-10_01 una segnalazione ritirata non è più attiva")
     void activeReport() {
         assertThat(report(false).isActive()).isTrue();
         assertThat(report(true).isActive()).isFalse();
@@ -64,7 +64,7 @@ class DomainModelTest {
 
     @Test
     @Tag("rf-02_01")
-    @DisplayName("rf-02_01 security status: not registered and registered with entries")
+    @DisplayName("rf-02_01 stato di sicurezza: non registrato e registrato con segnalazioni")
     void securityStatus() {
         SecurityStatus missing = SecurityStatus.notRegistered(A);
         assertThat(missing.isRegistered()).isFalse();
@@ -83,7 +83,7 @@ class DomainModelTest {
     }
 
     @Test
-    @DisplayName("Roles expose the names of the contract constants")
+    @DisplayName("I ruoli espongono i nomi delle costanti del contratto")
     void roles() {
         assertThat(Role.REGISTRANT.contractName()).isEqualTo("REGISTRANT_ROLE");
         assertThat(Role.REPORTER.contractName()).isEqualTo("REPORTER_ROLE");

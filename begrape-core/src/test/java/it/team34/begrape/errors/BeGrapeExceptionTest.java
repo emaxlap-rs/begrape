@@ -15,7 +15,7 @@ class BeGrapeExceptionTest {
 
     @Test
     @Tag("rnf-16")
-    @DisplayName("rnf-16 every error message carries the reason and the corrective action")
+    @DisplayName("rnf-16 ogni messaggio d'errore riporta la causa e l'azione correttiva")
     void messageFormat() {
         List<BeGrapeException> errors = List.of(
                 new ArchiveUnreachableException("http://ipfs"),
@@ -42,7 +42,7 @@ class BeGrapeExceptionTest {
 
     @Test
     @Tag("rnf-16")
-    @DisplayName("rnf-16 unreachable services keep the cause and name the parameters to fix")
+    @DisplayName("rnf-16 i servizi non raggiungibili conservano la causa e indicano i parametri da correggere")
     void unreachableServices() {
         Throwable cause = new RuntimeException("timeout");
 

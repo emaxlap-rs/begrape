@@ -10,7 +10,7 @@ class SeverityTest {
 
     @Test
     @Tag("rf-03_01")
-    @DisplayName("rf-03_01 severity: tolerant conversion and threshold")
+    @DisplayName("rf-03_01 gravità: conversione tollerante e soglia")
     void severity() {
         assertThat(Severity.from("Critical")).isEqualTo(Severity.CRITICAL);
         assertThat(Severity.from("boh")).isEqualTo(Severity.UNKNOWN);
@@ -23,7 +23,7 @@ class SeverityTest {
     }
 
     @Test
-    @DisplayName("The order of the constants matches the Severity enum of the contract")
+    @DisplayName("L'ordine delle costanti corrisponde all'enum Severity del contratto")
     void contractOrder() {
         assertThat(Severity.values()).containsExactly(Severity.UNKNOWN, Severity.NEGLIGIBLE, Severity.LOW,
                 Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL);
