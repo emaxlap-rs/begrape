@@ -115,10 +115,10 @@ contract BeGrapeLedgerTest is Test {
     function test_rf_06_03_missingDependencyRevertsBatch() public {
         BeGrapeLedger.ComponentRegistration[] memory batch = new BeGrapeLedger.ComponentRegistration[](2);
         batch[0] = _input("pkg:maven/x/ok@1.0.0", _none());
-        batch[1] = _input("pkg:maven/x/ko@1.0.0", _one(_id("pkg:maven/x/manca@1.0.0")));
+        batch[1] = _input("pkg:maven/x/ko@1.0.0", _one(_id("pkg:maven/x/missing@1.0.0")));
         vm.prank(registrant);
         vm.expectRevert(
-            abi.encodeWithSelector(BeGrapeLedger.DependencyNotRegistered.selector, _id("pkg:maven/x/manca@1.0.0"))
+            abi.encodeWithSelector(BeGrapeLedger.DependencyNotRegistered.selector, _id("pkg:maven/x/missing@1.0.0"))
         );
         ledger.registerBatch(batch);
         assertFalse(ledger.isRegistered(_id("pkg:maven/x/ok@1.0.0")), "the whole batch must revert");
@@ -270,7 +270,7 @@ contract BeGrapeLedgerTest is Test {
     // --- reads ---
 
     function test_rf_07_06_unregisteredComponent() public {
-        bytes32 id = _id("pkg:maven/x/fantasma@1");
+        bytes32 id = _id("pkg:maven/x/ghost@1");
         assertFalse(ledger.isRegistered(id));
         vm.expectRevert(abi.encodeWithSelector(BeGrapeLedger.NotRegistered.selector, id));
         ledger.getComponent(id);
@@ -452,12 +452,18 @@ contract BeGrapeLedgerTest is Test {
     /// Random graph built in topological order: each node depends on previous nodes.
     /// Reporting node 0 must emit exactly one alert for every node that reaches it.
     function testFuzz_propagationOnRandomDag(uint256 seed, uint8 size) public {
-        uint256 n = bound(size, 2, 25);
+        uint256 n = bound(size, 3, 25);
         bytes32[] memory ids = new bytes32[](n);
         bool[] memory reaches = new bool[](n);
+
         ids[0] = _reg("pkg:maven/f/n0@1", _none());
         reaches[0] = true;
-        for (uint256 i = 1; i < n; i++) {
+
+        // Independent root: it must not receive an alert for a report on node 0.
+        ids[1] = _reg("pkg:maven/f/n1@1", _none());
+        reaches[1] = false;
+
+        for (uint256 i = 2; i < n; i++) {
             uint256 r = uint256(keccak256(abi.encode(seed, i)));
             uint256 x = r % i;
             uint256 y = (r >> 128) % i;
