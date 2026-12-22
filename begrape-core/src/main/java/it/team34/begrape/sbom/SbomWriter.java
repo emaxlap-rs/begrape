@@ -2,7 +2,7 @@ package it.team34.begrape.sbom;
 
 import com.github.packageurl.MalformedPackageURLException;
 import com.github.packageurl.PackageURL;
-import it.team34.begrape.domain.SbomDocument;
+import it.team34.begrape.types.SbomDocument;
 import org.cyclonedx.Version;
 import org.cyclonedx.exception.GeneratorException;
 import org.cyclonedx.generators.BomGeneratorFactory;

@@ -9,8 +9,8 @@ Riferimento unico per il porting del codice dal branch `claude-dev` (`76420af`) 
 
 ## Regola dei nomi (Q13)
 
-- **In inglese:** identificatori, commenti nel codice, goal Maven, parametri `-D` ed elementi del `pom.xml`, variabili d'ambiente `BEGRAPE_*`, chiavi di configurazione e del JSON, comandi della CLI, nomi degli script e annotazioni `@DisplayName`.
-- **In italiano:** testo rivolto all'utente finale, cioè messaggi d'errore nel formato `«causa. Azione: ...»`, log, report del plugin, output della demo, `README.md` e file `docs/*.md`.
+- **In inglese:** identificatori, goal Maven, parametri `-D` ed elementi del `pom.xml`, variabili d'ambiente `BEGRAPE_*`, chiavi di configurazione e del JSON, comandi della CLI, nomi degli script e annotazioni `@DisplayName`.
+- **In italiano:** commenti nel codice e testo rivolto all'utente finale (messaggi d'errore nel formato `«causa. Azione: ...»`, log, report del plugin, output della demo, `README.md` e file `docs/*.md`).
 - **Eccezioni:** i nomi dello smart contract `BeGrapeLedger.sol` sono già in inglese e non vanno rinominati; i PDF già consegnati non si modificano.
 
 ---
@@ -22,11 +22,11 @@ Riferimento unico per il porting del codice dal branch `claude-dev` (`76420af`) 
 | `archivio` | `archive` | package | — |
 | `cli` | `cli` | package | Invariato |
 | `demone` | `daemon` | package | — |
-| `dominio` | `domain` | package | — |
-| `errori` | `error` | package | — |
+| `dominio` | `types` | package | — |
+| `errori` | `errors` | package | — |
 | `esempi` | `examples` | package | — |
 | `plugin` | `plugin` | package | Invariato |
-| `porte` | `port` | package | — |
+| `porte` | `interfaces` | package | — |
 | `registro` | `registry` | package | — |
 | `registro.contratto` | `registry.contract` | package | — |
 | `sbom` | `sbom` | package | Invariato |

@@ -23,7 +23,7 @@ contract BeGrapeLedgerTest is Test {
         ledger.grantRole(ledger.REPORTER_ROLE(), reporter2);
     }
 
-    // --- helpers ---
+    // --- funzioni di supporto ---
 
     function _id(string memory purl) internal pure returns (bytes32) {
         return keccak256(bytes(purl));
@@ -57,7 +57,7 @@ contract BeGrapeLedgerTest is Test {
         return BeGrapeLedger.ComponentRegistration(purl, "MIT", bytes32(0), "", deps);
     }
 
-    /// four-level chain: a -> b -> c -> d
+    /// catena a quattro livelli: a -> b -> c -> d
     function _chain() internal returns (bytes32 a, bytes32 b, bytes32 c, bytes32 d) {
         d = _reg("pkg:maven/x/d@1.0.0", _none());
         c = _reg("pkg:maven/x/c@1.0.0", _one(d));
@@ -72,7 +72,7 @@ contract BeGrapeLedgerTest is Test {
         }
     }
 
-    // --- registration ---
+    // --- registrazione ---
 
     function test_rf_06_01_registrationStoresFields() public {
         bytes32 dep = _reg("pkg:maven/x/dep@1.0.0", _none());
@@ -95,7 +95,7 @@ contract BeGrapeLedgerTest is Test {
     }
 
     function test_rf_06_06_sbomRefInEvent() public {
-        bytes32 hx = sha256("x"); // sha256 is a precompile: compute it before vm.prank
+        bytes32 hx = sha256("x"); // sha256 è una precompilata: va calcolata prima di vm.prank
         vm.recordLogs();
         vm.prank(registrant);
         ledger.register("pkg:maven/x/app@1.0.0", "", hx, "ipfs://bafyabc", _none());
@@ -179,7 +179,7 @@ contract BeGrapeLedgerTest is Test {
         ledger.register("pkg:maven/x/a@1", "", bytes32(0), "", _two(d, d));
     }
 
-    // --- roles ---
+    // --- ruoli ---
 
     function test_rf_12_01_registrationWithoutRoleRejected() public {
         bytes32 role = ledger.REGISTRANT_ROLE();
@@ -267,7 +267,7 @@ contract BeGrapeLedgerTest is Test {
         assertEq(ledger.getVulnerabilities(id)[0].reporter, reporter);
     }
 
-    // --- reads ---
+    // --- letture ---
 
     function test_rf_07_06_unregisteredComponent() public {
         bytes32 id = _id("pkg:maven/x/ghost@1");
@@ -310,7 +310,7 @@ contract BeGrapeLedgerTest is Test {
         assertEq(ledger.firstDependentSince(lib, 300), 2);
     }
 
-    // --- reporting and propagation ---
+    // --- segnalazione e propagazione ---
 
     function test_rf_08_01_rf_08_02_reportStoresVulnerability() public {
         bytes32 id = _reg("pkg:maven/x/a@1", _none());
@@ -397,7 +397,7 @@ contract BeGrapeLedgerTest is Test {
         vm.expectRevert(abi.encodeWithSelector(BeGrapeLedger.AlreadyWithdrawn.selector, id, CVE));
         ledger.withdraw("pkg:maven/x/a@1", CVE);
 
-        // reporting again reactivates the entry with the new reporter
+        // segnalare di nuovo riattiva la voce con il nuovo segnalatore
         vm.prank(reporter2);
         ledger.report("pkg:maven/x/a@1", CVE, BeGrapeLedger.Severity.Low);
         v = ledger.getVulnerabilities(id);
@@ -419,7 +419,7 @@ contract BeGrapeLedgerTest is Test {
         vm.prank(reporter);
         ledger.report("pkg:maven/x/d@1", CVE, BeGrapeLedger.Severity.High);
         bytes32 a = _reg("pkg:maven/x/a@1", _one(d));
-        // the "affected" state is derived at read time from the dependency closure
+        // lo stato "affected" si ricava in lettura dalla chiusura delle dipendenze
         bytes32[] memory deps = ledger.getDependencies(a);
         assertTrue(ledger.isReported(deps[0], CVE));
     }
@@ -449,8 +449,8 @@ contract BeGrapeLedgerTest is Test {
 
     // --- fuzz ---
 
-    /// Random graph built in topological order: each node depends on previous nodes.
-    /// Reporting node 0 must emit exactly one alert for every node that reaches it.
+    /// Grafo casuale costruito in ordine topologico: ogni nodo dipende da nodi precedenti.
+    /// Segnalare il nodo 0 deve emettere esattamente un alert per ogni nodo che lo raggiunge.
     function testFuzz_propagationOnRandomDag(uint256 seed, uint8 size) public {
         uint256 n = bound(size, 3, 25);
         bytes32[] memory ids = new bytes32[](n);
@@ -459,7 +459,7 @@ contract BeGrapeLedgerTest is Test {
         ids[0] = _reg("pkg:maven/f/n0@1", _none());
         reaches[0] = true;
 
-        // Independent root: it must not receive an alert for a report on node 0.
+        // Radice indipendente: non deve ricevere alert per una segnalazione sul nodo 0.
         ids[1] = _reg("pkg:maven/f/n1@1", _none());
         reaches[1] = false;
 
@@ -485,7 +485,7 @@ contract BeGrapeLedgerTest is Test {
         assertEq(m, expected);
     }
 
-    /// The registration order of independent branches does not change the set of alerts.
+    /// L'ordine di registrazione dei rami indipendenti non cambia l'insieme degli alert.
     function testFuzz_registrationOrderDoesNotChangeAlerts(bool invert) public {
         bytes32 d = _reg("pkg:maven/x/d@1", _none());
         if (invert) {
@@ -504,7 +504,7 @@ contract BeGrapeLedgerTest is Test {
     }
 }
 
-/// Helper contract: two reports in the same transaction.
+/// Contratto di supporto: due segnalazioni nella stessa transazione.
 contract DoubleReportCaller {
     BeGrapeLedger ledger;
 

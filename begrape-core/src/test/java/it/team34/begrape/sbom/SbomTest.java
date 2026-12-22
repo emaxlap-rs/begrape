@@ -1,10 +1,10 @@
 package it.team34.begrape.sbom;
 
-import it.team34.begrape.domain.SbomDocument;
-import it.team34.begrape.domain.Severity;
-import it.team34.begrape.domain.Purl;
-import it.team34.begrape.error.InvalidPurlException;
-import it.team34.begrape.error.InvalidSbomException;
+import it.team34.begrape.types.SbomDocument;
+import it.team34.begrape.types.Severity;
+import it.team34.begrape.types.Purl;
+import it.team34.begrape.errors.InvalidPurlException;
+import it.team34.begrape.errors.InvalidSbomException;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
