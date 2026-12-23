@@ -105,6 +105,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `RegistroNonRaggiungibileException` | `RegistryUnreachableException` | eccezione | — |
 | `ReteNonConsentitaException` | `NetworkNotAllowedException` | eccezione | — |
 | `RichiestaRegistrazione` | `RegistrationRequest` | record | — |
+| `Riepilogo` | `Summary` | record | Annidato in `ServizioRiscansione` |
 | `RigaReport` | `ReportLine` | plugin | — |
 | `RiscansionaMojo` | `RescanMojo` | plugin | — |
 | `RiscansionaMojoTest` | `RescanMojoTest` | test | Segue `RiscansionaMojo` |
@@ -157,6 +158,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `causa()` | `reason()` | metodo | Evita confusione con `Throwable.getCause()` |
 | `colpito` | `affected` | componente record | — |
 | `componente()` | `component()` | metodo | — |
+| `componenti` | `components` | componente record | — |
 | `concedi()` | `grant()` | metodo | — |
 | `concediRuolo()` | `grantRole()` | metodo | — |
 | `credenziali()` | `credentials()` | builder | — |
@@ -170,8 +172,10 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `dipendenzeDirette()` | `directDependencies()` | metodo | — |
 | `dipendenzeTransitive()` | `transitiveDependencies()` | metodo | — |
 | `disponibile()` | `isAvailable()` | metodo | — |
+| `errori` | `errors` | componente record | — |
 | `esegui()` | `run()` | metodo | — |
 | `esito` | `outcome` | componente record | — |
+| `giaPresenti` | `alreadyPresent` | componente record | — |
 | `gravita` | `severity` | componente record | — |
 | `gravitaEfficace` | `effectiveSeverity` | componente record | — |
 | `hashAtteso` | `expectedHash` | componente record | — |
@@ -179,6 +183,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `hashSbom` | `sbomHash` | componente record | — |
 | `hashTransazione` | `transactionHash` | componente record | — |
 | `idVulnerabilita` | `vulnerabilityId` | componente record | — |
+| `ignorate` | `ignored` | componente record | — |
 | `indirizzoRegistro()` | `registryAddress()` | builder | — |
 | `licenza` | `license` | componente record | — |
 | `licenzaDi()` | `licenseOf()` | metodo | — |
@@ -186,6 +191,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `lotti()` | `batches()` | metodo | — |
 | `normalizzaId()` | `normalizeId()` | metodo | — |
 | `numeroComponenti()` | `componentCount()` | metodo | — |
+| `nuoveSegnalazioni` | `newReports` | componente record | — |
 | `origine` | `origin` | componente record | — |
 | `percorso` | `path` | componente record | — |
 | `progetto` | `project` | componente record | — |
