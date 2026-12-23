@@ -89,7 +89,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `Gravita` | `Severity` | enum | Costanti `UNKNOWN`…`CRITICAL` invariate |
 | `IdentificativoNonValidoException` | `InvalidIdentifierException` | eccezione | — |
 | `Impronta` | `Sha256` | sbom | — |
-| `LettoreReportGrype` | `GrypeReportReader` | scanner | — |
+| `LettoreReportGrype` | `GrypeOutputReader` | scanner | — |
 | `LettoreSbom` | `SbomReader` | sbom | — |
 | `LivelloB` | `LevelB` | esempio | — |
 | `LivelloC` | `LevelC` | esempio | — |
