@@ -46,10 +46,10 @@ class RescanServiceTest {
         registry.asAccount(REPORTER);
         new ReportingService(registry).report(C, "CVE-2", Severity.HIGH);
         FakeScanner scanner = new FakeScanner()
+                .with(B, "X".repeat(40), Severity.HIGH)
                 .with(D, "CVE-1", Severity.CRITICAL)
                 .with(C, "CVE-2", Severity.HIGH)
-                .with(B, "CVE-3", Severity.NEGLIGIBLE)
-                .with(B, "X".repeat(40), Severity.HIGH);
+                .with(B, "CVE-3", Severity.NEGLIGIBLE);
         List<String> warnings = new ArrayList<>();
         var summary = new RescanService(registry, scanner, warnings::add).run();
         assertThat(summary.components()).isEqualTo(4);
@@ -57,6 +57,7 @@ class RescanServiceTest {
         assertThat(summary.alreadyPresent()).isEqualTo(1);
         assertThat(summary.ignored()).isEqualTo(1);
         assertThat(summary.errors()).isEqualTo(1);
+        assertThat(warnings).singleElement().asString().contains("non riuscita");
         assertThat(registry.isActivelyReported(D, "CVE-1")).isTrue();
         assertThat(scanner.lastSbom().purl()).containsExactlyInAnyOrder(A, B, C, D);
     }
