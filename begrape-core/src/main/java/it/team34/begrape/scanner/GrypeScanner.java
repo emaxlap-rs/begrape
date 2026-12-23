@@ -62,7 +62,7 @@ public class GrypeScanner implements Scanner {
         try {
             return GrypeOutputReader.databaseDate(
                     // Usiamo la versione con maxExitCode perché se il database è scaduto Grype termina con codice 1
-                    // ma restituisce comunque json valido in stdin, l'errore arriva all'utente tramite scan().
+                    // ma restituisce comunque json valido in stdout, l'errore arriva all'utente tramite scan().
                     run(List.of("db", "status", "-o", "json"), Duration.ofSeconds(30), 1)
             );
         } catch (IncompatibleScannerException e) {
@@ -83,7 +83,6 @@ public class GrypeScanner implements Scanner {
         }
         finally {
             if (file != null) {
-                // Lasciato così per semplicità, lo so che andrebbe fatto meglio usando java.nio.file.Files.delete()
                 file.toFile().delete();
             }
         }

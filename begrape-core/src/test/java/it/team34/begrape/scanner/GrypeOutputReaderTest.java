@@ -169,8 +169,8 @@ class GrypeOutputReaderTest {
     }
 
     @Test
-    @Tag("rf-02_05")
-    @DisplayName("rf-02_05 versioni: prefisso v/V e spazi vengono ignorati")
+    @Tag("rnf-32")
+    @DisplayName("rnf-32 versioni: prefisso v/V e spazi vengono ignorati")
     void prefixAndWhitespace() {
         assertEquivalent("1.2.3", "1.2.3");
         assertEquivalent("v1.2.3", "1.2.3");
@@ -181,8 +181,8 @@ class GrypeOutputReaderTest {
     }
 
     @Test
-    @Tag("rf-02_05")
-    @DisplayName("rf-02_05 versioni: prerelease e build non contano")
+    @Tag("rnf-32")
+    @DisplayName("rnf-32 versioni: prerelease e build non contano")
     void prereleaseAndBuild() {
         assertEquivalent("0.74.0-beta.1", "0.74.0");
         assertEquivalent("0.74.0+abc123", "0.74.0");
@@ -190,8 +190,8 @@ class GrypeOutputReaderTest {
     }
 
     @Test
-    @Tag("rf-02_05")
-    @DisplayName("rf-02_05 versioni: parti mancanti, in più o non numeriche valgono 0 o sono ignorate")
+    @Tag("rnf-32")
+    @DisplayName("rnf-32 versioni: parti mancanti, in più o non numeriche valgono 0 o sono ignorate")
     void irregularParts() {
         assertEquivalent("1.5", "1.5.0");
         assertEquivalent("1", "1.0.0");
@@ -203,8 +203,8 @@ class GrypeOutputReaderTest {
     }
 
     @Test
-    @Tag("rf-02_05")
-    @DisplayName("rf-02_05 versioni: confronto numerico, non alfabetico")
+    @Tag("rnf-32")
+    @DisplayName("rnf-32 versioni: confronto numerico, non alfabetico")
     void numericOrdering() {
         assertNewer("0.10.0", "0.9.0");
         assertNewer("1.0.0", "0.99.99");
