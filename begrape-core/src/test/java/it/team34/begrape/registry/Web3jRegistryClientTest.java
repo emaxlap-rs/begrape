@@ -1,11 +1,20 @@
 package it.team34.begrape.registry;
 
+import it.team34.begrape.errors.ComponentAlreadyRegisteredException;
+import it.team34.begrape.errors.ComponentNotRegisteredException;
+import it.team34.begrape.errors.DependencyNotRegisteredException;
 import it.team34.begrape.errors.InvalidIdentifierException;
+import it.team34.begrape.errors.MissingCredentialsException;
 import it.team34.begrape.errors.NetworkNotAllowedException;
 import it.team34.begrape.errors.RegistryUnreachableException;
+import it.team34.begrape.errors.ReportNotActiveException;
+import it.team34.begrape.errors.UnauthorizedAccountException;
+import it.team34.begrape.errors.VulnerabilityAlreadyReportedException;
 import it.team34.begrape.registry.contract.BeGrapeLedger;
 import it.team34.begrape.testkit.AnvilNode;
+import it.team34.begrape.types.Alert;
 import it.team34.begrape.types.Component;
+import it.team34.begrape.types.RegistrationRequest;
 import it.team34.begrape.types.Role;
 import it.team34.begrape.types.Severity;
 import org.junit.jupiter.api.AfterAll;
@@ -32,13 +41,15 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-/** Test di lettura del client web3j su un nodo Anvil reale (processo locale o BEGRAPE_NODE_URL). */
+/** Test del client web3j su un nodo Anvil reale (processo locale o BEGRAPE_NODE_URL): letture, scritture e alert. */
 class Web3jRegistryClientTest {
 
     static final Duration TIMEOUT = Duration.ofSeconds(30);
@@ -48,6 +59,9 @@ class Web3jRegistryClientTest {
     static Credentials registrant = AnvilNode.account(1);
     static Credentials reporter = AnvilNode.account(2);
     static Web3jRegistryClient reader;
+    static Web3jRegistryClient adminClient;
+    static Web3jRegistryClient registrantClient;
+    static Web3jRegistryClient reporterClient;
 
     static final String D = "pkg:maven/it.test/d@1.0.0";
     static final String C = "pkg:maven/it.test/c@1.0.0";
@@ -65,7 +79,7 @@ class Web3jRegistryClientTest {
             var registrantTx = new RawTransactionManager(setupWeb3j, registrant, Web3jRegistryClient.CHAIN_ID_ANVIL, receipts);
             var reporterTx = new RawTransactionManager(setupWeb3j, reporter, Web3jRegistryClient.CHAIN_ID_ANVIL, receipts);
 
-            // Prepara il registro tramite il wrapper del contratto (le scritture del client sono nella #28).
+            // Prepara il registro tramite il wrapper del contratto, indipendente dalle scritture del client sotto test.
             BeGrapeLedger asAdmin = BeGrapeLedger.deploy(setupWeb3j, adminTx, gas).send();
             address = asAdmin.getContractAddress();
             asAdmin.grantRole(Hash.sha3(Role.REGISTRANT.contractName().getBytes(StandardCharsets.UTF_8)),
@@ -89,12 +103,17 @@ class Web3jRegistryClientTest {
             setupWeb3j.shutdown();
         }
         reader = new Web3jRegistryClient(node.url(), address, Optional.empty(), TIMEOUT);
+        adminClient = new Web3jRegistryClient(node.url(), address, Optional.of(admin), TIMEOUT);
+        registrantClient = new Web3jRegistryClient(node.url(), address, Optional.of(registrant), TIMEOUT);
+        reporterClient = new Web3jRegistryClient(node.url(), address, Optional.of(reporter), TIMEOUT);
     }
 
     @AfterAll
     static void stop() {
-        if (reader != null) {
-            reader.close();
+        for (var c : new Web3jRegistryClient[]{reader, adminClient, registrantClient, reporterClient}) {
+            if (c != null) {
+                c.close();
+            }
         }
         if (node != null) {
             node.close();
@@ -251,5 +270,108 @@ class Web3jRegistryClientTest {
         } finally {
             p.destroy();
         }
+    }
+
+    // --- scritture e sottoscrizione ---
+
+    @Test
+    @DisplayName("deploy di un nuovo registro con limite di gas stimato")
+    void deployNewRegistry() {
+        String other = Web3jRegistryClient.deploy(node.url(), admin, TIMEOUT);
+        assertThat(other).startsWith("0x").isNotEqualToIgnoringCase(address);
+        try (var c = new Web3jRegistryClient(node.url(), other, Optional.empty(), TIMEOUT)) {
+            assertThat(c.isAvailable()).isTrue();
+            assertThat(c.componentCount()).isZero();
+        }
+    }
+
+    @Test
+    @Tag("rf-04_05")
+    @DisplayName("rf-04_05 senza credenziali ogni scrittura è rifiutata prima di contattare il nodo")
+    void withoutCredentials() {
+        assertThatThrownBy(() -> reader.register(RegistrationRequest.dependency("pkg:maven/x/y@1", "", List.of())))
+                .isInstanceOf(MissingCredentialsException.class).hasMessageContaining("Azione:");
+        assertThatThrownBy(() -> reader.report(D, "CVE-1", Severity.HIGH))
+                .isInstanceOf(MissingCredentialsException.class);
+        assertThatThrownBy(() -> reader.registerBatch(List.of(
+                RegistrationRequest.dependency("pkg:maven/x/y@1", "", List.of()))))
+                .isInstanceOf(MissingCredentialsException.class);
+        assertThat(reader.registerBatch(List.of())).isZero();
+    }
+
+    @Test
+    @Tag("rf-06_02")
+    @Tag("rf-06_03")
+    @Tag("rf-06_07")
+    @Tag("rf-05_03")
+    @DisplayName("rf-05_03 rf-06_02 rf-06_03 rf-06_07 rifiuti del registro come eccezioni, lotto idempotente")
+    void rejections() {
+        assertThatThrownBy(() -> registrantClient.register(RegistrationRequest.dependency(D, "MIT", List.of())))
+                .isInstanceOf(ComponentAlreadyRegisteredException.class).hasMessageContaining(D);
+        assertThatThrownBy(() -> registrantClient.registerBatch(List.of(
+                RegistrationRequest.dependency("pkg:maven/x/nuovo@1", "", List.of("pkg:maven/x/manca@1")))))
+                .isInstanceOf(DependencyNotRegisteredException.class).hasMessageContaining("pkg:maven/x/manca@1");
+        assertThat(registrantClient.registerBatch(List.of(RegistrationRequest.dependency(D, "MIT", List.of()))))
+                .isZero();
+        assertThatThrownBy(() -> reporterClient.register(RegistrationRequest.dependency("pkg:maven/x/z@1", "", List.of())))
+                .isInstanceOf(UnauthorizedAccountException.class).hasMessageContaining("REGISTRANT_ROLE");
+        assertThatThrownBy(() -> reporterClient.report("pkg:maven/x/ignoto@1", "CVE-1", Severity.HIGH))
+                .isInstanceOf(ComponentNotRegisteredException.class);
+        assertThatThrownBy(() -> registrantClient.grantRole(Role.REPORTER, registrant.getAddress()))
+                .isInstanceOf(UnauthorizedAccountException.class).hasMessageContaining("DEFAULT_ADMIN_ROLE");
+    }
+
+    @Test
+    @Tag("rf-08_01")
+    @Tag("rf-08_04")
+    @Tag("rf-08_07")
+    @Tag("rf-08_10")
+    @Tag("rf-09_01")
+    @Tag("rf-09_02")
+    @DisplayName("rf-08_* rf-09_* segnalazione, alert con origine e gravità, doppia segnalazione, ritiro")
+    void reportAndAlerts() {
+        // si segnala C (non D) per non toccare le segnalazioni lette dal test reports()
+        String cve = "CVE-2022-22965";
+        List<Alert> received = new CopyOnWriteArrayList<>();
+        try (var subscription = reader.subscribe(Set.of(A, B), received::add)) {
+            reporterClient.report(C, cve, Severity.CRITICAL);
+            await().atMost(Duration.ofSeconds(10)).until(() -> received.size() == 2);
+        }
+        assertThat(received).extracting(Alert::affected).containsExactlyInAnyOrder(A, B);
+        assertThat(received).allSatisfy(a -> {
+            assertThat(a.origin()).isEqualTo(C);
+            assertThat(a.vulnerabilityId()).isEqualTo(cve);
+            assertThat(a.severity()).isEqualTo(Severity.CRITICAL);
+            assertThat(a.transactionHash()).startsWith("0x");
+            assertThat(a.block()).isPositive();
+        });
+        assertThat(reader.isActivelyReported(C, cve)).isTrue();
+        assertThatThrownBy(() -> reporterClient.report(C, cve, Severity.HIGH))
+                .isInstanceOf(VulnerabilityAlreadyReportedException.class).hasMessageContaining(C);
+        assertThatThrownBy(() -> adminClient.withdraw(C, cve)).isInstanceOf(UnauthorizedAccountException.class);
+        reporterClient.withdraw(C, cve);
+        assertThat(reader.reports(C)).singleElement().satisfies(r -> {
+            assertThat(r.withdrawn()).isTrue();
+            assertThat(r.withdrawnAt()).isPresent();
+            assertThat(r.severity()).isEqualTo(Severity.CRITICAL);
+            assertThat(r.reporter()).isEqualToIgnoringCase(reporter.getAddress());
+        });
+        assertThatThrownBy(() -> reporterClient.withdraw(C, cve)).isInstanceOf(ReportNotActiveException.class);
+    }
+
+    @Test
+    @Tag("rf-13_01")
+    @Tag("rf-13_02")
+    @DisplayName("rf-13_01 rf-13_02 concessione e revoca da parte dell'amministratore")
+    void roles() {
+        Credentials other = AnvilNode.account(3);
+        adminClient.grantRole(Role.REGISTRANT, other.getAddress());
+        try (var c = new Web3jRegistryClient(node.url(), address, Optional.of(other), TIMEOUT)) {
+            c.register(RegistrationRequest.dependency("pkg:maven/x/da-altro@1", "", List.of()));
+            adminClient.revokeRole(Role.REGISTRANT, other.getAddress());
+            assertThatThrownBy(() -> c.register(RegistrationRequest.dependency("pkg:maven/x/da-altro@2", "", List.of())))
+                    .isInstanceOf(UnauthorizedAccountException.class);
+        }
+        assertThat(reader.component("pkg:maven/x/da-altro@1")).isPresent();
     }
 }

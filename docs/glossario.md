@@ -83,6 +83,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `Fabbrica` | `AdapterFactory` | plugin | — |
 | `FlussoVerifica` | `VerificationFlow` | plugin | — |
 | `FlussoVerificaTest` | `VerificationFlowTest` | test | Segue `FlussoVerifica` |
+| `GasStimato` | `EstimatedGas` | registro | Annidata in `ClientRegistroWeb3j` |
 | `GeneratoreSbom` | `SbomGenerator` | plugin | — |
 | `GeneratoreSbomTest` | `SbomGeneratorTest` | test | Segue `GeneratoreSbom` |
 | `Grafi` | `Graphs` | test | — |
@@ -172,6 +173,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `dipendenzeDirette()` | `directDependencies()` | metodo | — |
 | `dipendenzeTransitive()` | `transitiveDependencies()` | metodo | — |
 | `disponibile()` | `isAvailable()` | metodo | — |
+| `distribuisci()` | `deploy()` | metodo | Statico in `ClientRegistroWeb3j` |
 | `errori` | `errors` | componente record | — |
 | `esegui()` | `run()` | metodo | — |
 | `esito` | `outcome` | componente record | — |
