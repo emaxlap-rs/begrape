@@ -129,7 +129,7 @@ class ReportingServiceTest {
                 .isInstanceOf(InvalidIdentifierException.class);
 
         assertThat(ReportingService.normalizeId("x".repeat(32)))
-                .isEqualTo("X".repeat(32));
+                .isEqualTo("x".repeat(32));
     }
 
     @Test
@@ -170,11 +170,107 @@ class ReportingServiceTest {
     void surroundingSpacesInIdentifier() {
 
         assertThat(ReportingService.normalizeId("  " + "x".repeat(32) + "  "))
-                .isEqualTo("X".repeat(32));
+                .isEqualTo("x".repeat(32));
 
         assertThatThrownBy(() ->
                 ReportingService.normalizeId(" " + "x".repeat(33) + " "))
                 .isInstanceOf(InvalidIdentifierException.class);
+    }
+
+    @Test
+    @Tag("rf-08_01")
+    @DisplayName("Gli identificativi CVE vengono convertiti interamente in maiuscolo")
+    void canonicalCveIdentifier() {
+
+        assertThat(List.of("cve-2021-44228", "Cve-2021-44228", " CVE-2021-44228 "))
+                .allSatisfy(id ->
+                        assertThat(ReportingService.normalizeId(id))
+                                .isEqualTo("CVE-2021-44228"));
+    }
+
+    @Test
+    @Tag("rf-08_01")
+    @DisplayName("Gli identificativi GHSA hanno prefisso maiuscolo e suffisso minuscolo")
+    void canonicalGhsaIdentifier() {
+
+        assertThat(List.of(
+                "GHSA-jfh8-c2jp-5v3q",
+                "ghsa-jfh8-c2jp-5v3q",
+                "GHSA-JFH8-C2JP-5V3Q",
+                " gHsA-JfH8-c2Jp-5V3q "))
+                .allSatisfy(id ->
+                        assertThat(ReportingService.normalizeId(id))
+                                .isEqualTo("GHSA-jfh8-c2jp-5v3q"));
+    }
+
+    @Test
+    @Tag("rf-08_01")
+    @DisplayName("Gli identificativi di altre famiglie conservano maiuscole e minuscole")
+    void otherIdentifiersPreserveCase() {
+
+        assertThat(List.of(
+                "PYSEC-2021-19",
+                "Snyk-Java-Log4j-1",
+                "osv-2020-111",
+                // Il prefisso conta soltanto se completo di trattino e iniziale.
+                "cveX-1",
+                "ghsaX-1",
+                "x-CVE-1a"))
+                .allSatisfy(id ->
+                        assertThat(ReportingService.normalizeId(" " + id + " "))
+                                .isEqualTo(id));
+    }
+
+    @Test
+    @Tag("rf-08_07")
+    @DisplayName("Una segnalazione GHSA duplicata viene riconosciuta con qualsiasi combinazione di maiuscole e minuscole")
+    void duplicateGhsaReport() {
+
+        service.report(D, "ghsa-JFH8-c2jp-5V3Q", Severity.HIGH);
+
+        assertThat(registry.reports(D))
+                .singleElement()
+                .satisfies(report ->
+                        assertThat(report.vulnerabilityId())
+                                .isEqualTo("GHSA-jfh8-c2jp-5v3q"));
+
+        int alerts = registry.emittedAlerts().size();
+        int transactions = registry.transactions();
+
+        assertThat(List.of(
+                "GHSA-jfh8-c2jp-5v3q",
+                "ghsa-jfh8-c2jp-5v3q",
+                "GHSA-JFH8-C2JP-5V3Q"))
+                .allSatisfy(id ->
+                        assertThatThrownBy(() ->
+                                service.report(D, id, Severity.HIGH))
+                                .isInstanceOf(VulnerabilityAlreadyReportedException.class));
+
+        assertThat(registry.emittedAlerts())
+                .hasSize(alerts);
+
+        assertThat(registry.transactions())
+                .isEqualTo(transactions);
+    }
+
+    @Test
+    @Tag("rf-08_10")
+    @DisplayName("Una segnalazione GHSA può essere verificata e ritirata con qualsiasi combinazione di maiuscole e minuscole")
+    void ghsaVerificationAndWithdrawal() {
+
+        service.report(D, "GHSA-jfh8-c2jp-5v3q", Severity.HIGH);
+
+        // Il registro conserva la forma canonica, non quella in maiuscolo.
+        assertThat(registry.isActivelyReported(D, "GHSA-jfh8-c2jp-5v3q"))
+                .isTrue();
+
+        assertThat(service.isActivelyReported(D, "ghsa-JFH8-C2JP-5V3Q"))
+                .isTrue();
+
+        service.withdraw(D, "GHSA-JFH8-C2JP-5V3Q");
+
+        assertThat(service.isActivelyReported(D, "GHSA-jfh8-c2jp-5v3q"))
+                .isFalse();
     }
 
     @Test

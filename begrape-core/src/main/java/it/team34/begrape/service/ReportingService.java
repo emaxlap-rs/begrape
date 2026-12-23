@@ -26,10 +26,16 @@ public class ReportingService {
     }
 
     /**
-     * Normalizza l'identificativo in maiuscolo, eliminando gli spazi
-     * iniziali e finali. Deve contenere da 1 a 32 caratteri ASCII
-     * stampabili, senza spazi interni, per essere rappresentabile
-     * in un bytes32.
+     * Riporta l'identificativo alla forma canonica, eliminando gli spazi
+     * iniziali e finali. Il prefisso, riconosciuto senza distinguere
+     * maiuscole e minuscole, determina la forma:
+     * <ul>
+     *   <li>{@code CVE-}: tutto in maiuscolo;</li>
+     *   <li>{@code GHSA-}: prefisso in maiuscolo e resto in minuscolo;</li>
+     *   <li>altre famiglie: maiuscole e minuscole restano invariate.</li>
+     * </ul>
+     * L'identificativo deve contenere da 1 a 32 caratteri ASCII stampabili,
+     * senza spazi interni, per essere rappresentabile in un bytes32.
      */
     public static String normalizeId(String id) {
         // Il controllo precede trim() e toUpperCase(): il primo elimina anche
@@ -48,7 +54,17 @@ public class ReportingService {
             throw new InvalidIdentifierException(id);
         }
 
-        return trimmed.toUpperCase(Locale.ROOT);
+        String upper = trimmed.toUpperCase(Locale.ROOT);
+
+        if (upper.startsWith("CVE-")) {
+            return upper;
+        }
+
+        if (upper.startsWith("GHSA-")) {
+            return "GHSA-" + trimmed.substring(5).toLowerCase(Locale.ROOT);
+        }
+
+        return trimmed;
     }
 
     /** Caratteri ASCII stampabili, spazio compreso. */
