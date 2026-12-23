@@ -96,12 +96,11 @@ class DaemonTest {
         }
     }
 
-    /** Il demone inoltra al canale log una riga JSON per alert osservato, senza credenziali */
     @Test
     @Tag("rf-09_03")
     @Tag("rnf-17")
     @Tag("rnf-31")
-    @DisplayName("rf-09_03 rnf-17 rnf-31")
+    @DisplayName("rf-09_03 rnf-17 rnf-31 Il demone inoltra al canale log una riga JSON per alert osservato, senza credenziali")
     void logChannel() {
         var out = new ByteArrayOutputStream();
         reportWhileWatching(Set.of(A, C), new LogChannel(new PrintStream(out)));
@@ -114,10 +113,9 @@ class DaemonTest {
         assertThat(err.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
-    /** Il canale log scrive su file */
     @Test
     @Tag("rf-09_03")
-    @DisplayName("rf-09_03")
+    @DisplayName("rf-09_03 Il canale log scrive su file")
     void logChannelOnFile() throws IOException {
         Path log = dir.resolve("alert.jsonl");
         try (var file = new PrintStream(Files.newOutputStream(log))) {
@@ -126,10 +124,9 @@ class DaemonTest {
         }
     }
 
-    /** Una scrittura fallita nel log viene segnalata */
     @Test
     @Tag("rf-09_03")
-    @DisplayName("rf-09_03")
+    @DisplayName("rf-09_03 Una scrittura fallita nel log viene segnalata")
     void logChannelWriteFailure() {
         var full = new PrintStream(new OutputStream() {
             @Override
@@ -141,11 +138,10 @@ class DaemonTest {
         assertThat(err.toString(StandardCharsets.UTF_8)).contains("CVE-1").contains("non inoltrato").contains("log.file").contains("Azione:");
     }
 
-    /** Il canale webhook invia un POST JSON con i campi dell'alert e il testo per Slack e Discord */
     @Test
     @Tag("rf-09_03")
     @Tag("rnf-17")
-    @DisplayName("rf-09_03 rnf-17")
+    @DisplayName("rf-09_03 rnf-17 Il canale webhook invia un POST JSON con i campi dell'alert e il testo per Slack e Discord")
     void webhookChannel() throws IOException {
         reportWhileWatching(Set.of(A), webhook("/ok", 204));
 
@@ -158,29 +154,26 @@ class DaemonTest {
         assertThat(err.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
-    /** Il webhook ritenta su 5xx e 429 fino alla consegna */
     @Test
     @Tag("rf-09_03")
-    @DisplayName("rf-09_03")
+    @DisplayName("rf-09_03 Il webhook ritenta su 5xx e 429 fino alla consegna")
     void webhookRetries() {
         webhook("/retry", 503, 429, 200).send(ALERT);
         assertThat(received).hasSize(3);
     }
 
-    /** Il webhook non ritenta sugli altri codici */
     @Test
     @Tag("rf-09_03")
-    @DisplayName("rf-09_03")
+    @DisplayName("rf-09_03 Il webhook non ritenta sugli altri codici")
     void webhookDoesNotRetryClientErrors() {
         var channel = webhook("/missing", 404);
         assertThatThrownBy(() -> channel.send(ALERT)).isInstanceOf(BeGrapeException.class).hasMessageContaining("404");
         assertThat(received).hasSize(1);
     }
 
-    /** Esauriti i tentativi, stderr riporta l'alert completo ma non il percorso segreto del webhook */
     @Test
     @Tag("rf-09_03")
-    @DisplayName("rf-09_03")
+    @DisplayName("rf-09_03 Esauriti i tentativi, stderr riporta l'alert completo ma non il percorso segreto del webhook")
     void webhookFailure() {
         daemon(webhook("/secret-token", 500)).onAlert(ALERT);
         assertThat(received).hasSize(3);
@@ -188,20 +181,18 @@ class DaemonTest {
                 .contains("non inoltrato").contains("500").contains("Azione:").contains("127.0.0.1").doesNotContain("secret-token");
     }
 
-    /** Un webhook irraggiungibile dà un errore con causa e azione */
     @Test
     @Tag("rf-09_03")
-    @DisplayName("rf-09_03")
+    @DisplayName("rf-09_03 Un webhook irraggiungibile dà un errore con causa e azione")
     void webhookUnreachable() {
         var channel = new WebhookChannel(URI.create("http://127.0.0.1:1/x"), Duration.ofSeconds(1));
         assertThatThrownBy(() -> channel.send(ALERT)).isInstanceOf(BeGrapeException.class)
                 .hasMessageContaining("non è raggiungibile").hasMessageContaining("Azione:");
     }
 
-    /** Una risposta che non termina non blocca il demone */
     @Test
     @Tag("rf-09_03")
-    @DisplayName("rf-09_03")
+    @DisplayName("rf-09_03 Una risposta che non termina non blocca il demone")
     @Timeout(10)
     void webhookEndlessBody() {
         server.createContext("/endless", e -> {
@@ -214,10 +205,9 @@ class DaemonTest {
         assertThat(received).hasSize(1);
     }
 
-    /** Un webhook che non risponde entro il timeout non ferma il demone: l'alert successivo viene consegnato */
     @Test
     @Tag("rf-09_03")
-    @DisplayName("rf-09_03")
+    @DisplayName("rf-09_03 Un webhook che non risponde entro il timeout non ferma il demone: l'alert successivo viene consegnato")
     @Timeout(10)
     void webhookTimeoutDoesNotStopDaemon() {
         String affectedC = "\"affected\":\"" + C + "\"";
@@ -238,10 +228,9 @@ class DaemonTest {
                 .contains("affected=" + C).contains("non inoltrato").contains("non è raggiungibile");
     }
 
-    /** Un invio interrotto termina subito e conserva lo stato di interruzione */
     @Test
     @Tag("rf-09_03")
-    @DisplayName("rf-09_03")
+    @DisplayName("rf-09_03 Un invio interrotto termina subito e conserva lo stato di interruzione")
     void webhookInterrupted() {
         var channel = webhook("/ok", 204);
         Thread.currentThread().interrupt();
@@ -249,19 +238,18 @@ class DaemonTest {
         assertThat(Thread.interrupted()).isTrue();
     }
 
-    /** Un URL di webhook non valido viene rifiutato alla creazione del canale */
     @Test
+    @DisplayName("Un URL di webhook non valido viene rifiutato alla creazione del canale")
     void webhookInvalidUrl() {
         for (String url : List.of("ftp://host/x", "hooks.slack.com/x", "https:///x")) {
             assertThatThrownBy(() -> new WebhookChannel(URI.create(url), Duration.ofSeconds(1))).as(url)
                     .isInstanceOf(BeGrapeException.class).hasMessageContaining("webhook.url").hasMessageContaining("Azione:");
         }
     }
-
-    /** Un errore imprevisto del canale non ferma il demone: l'alert successivo viene inoltrato */
+    
     @Test
     @Tag("rf-09_03")
-    @DisplayName("rf-09_03")
+    @DisplayName("rf-09_03 Un errore imprevisto del canale non ferma il demone: l'alert successivo viene inoltrato")
     void unexpectedErrorDoesNotStopDaemon() {
         List<String> delivered = new CopyOnWriteArrayList<>();
         reportWhileWatching(Set.of(A, C), alert -> {
