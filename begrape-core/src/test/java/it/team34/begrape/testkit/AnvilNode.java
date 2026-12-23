@@ -11,13 +11,13 @@ import java.net.Socket;
 import java.time.Duration;
 
 /**
- * Anvil node for tests: uses {@code BEGRAPE_NODE_URL} when set (Docker), otherwise starts
- * {@code anvil} on a free port; if neither is available the test is skipped with a clear message.
- * Keys are derived at runtime from Anvil's public, documented mnemonic: no keys in source code.
+ * Nodo Anvil per i test: usa {@code BEGRAPE_NODE_URL} se impostata (Docker), altrimenti avvia
+ * {@code anvil} su una porta libera; se nessuno dei due è disponibile il test viene saltato.
+ * Le chiavi sono derivate a runtime dal mnemonico pubblico di Anvil: nessuna chiave nel sorgente.
  */
 public final class AnvilNode implements AutoCloseable {
 
-    /** Default Anvil/Hardhat mnemonic (public): accounts are only valid on local networks. */
+    /** Mnemonico predefinito di Anvil/Hardhat (pubblico): account validi solo su reti locali. */
     private static final String MNEMONIC = "test test test test test test test test test test test junk";
 
     private final String url;
@@ -28,6 +28,7 @@ public final class AnvilNode implements AutoCloseable {
         this.process = process;
     }
 
+    /** Usa il nodo esterno oppure avvia un processo Anvil locale con chainId 31337. */
     public static AnvilNode start() {
         String external = System.getenv("BEGRAPE_NODE_URL");
         if (external != null && !external.isBlank()) {
@@ -51,20 +52,20 @@ public final class AnvilNode implements AutoCloseable {
                 }
             }
             p.destroyForcibly();
-            Assumptions.abort("anvil did not start within 15 s");
+            Assumptions.abort("anvil non si è avviato entro 15 s");
         } catch (IOException e) {
-            Assumptions.abort("Neither BEGRAPE_NODE_URL nor anvil is available: blockchain test skipped");
+            Assumptions.abort("Né BEGRAPE_NODE_URL né il comando anvil sono disponibili: test con blockchain saltato");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        throw new IllegalStateException("unreachable");
+        throw new IllegalStateException("non raggiungibile");
     }
 
     public String url() {
         return url;
     }
 
-    /** Account {@code i} from the Anvil mnemonic (0 = administrator). */
+    /** Account {@code i} del mnemonico di Anvil (0 = amministratore). */
     public static Credentials account(int i) {
         int h = Bip32ECKeyPair.HARDENED_BIT;
         var root = Bip32ECKeyPair.generateKeyPair(MnemonicUtils.generateSeed(MNEMONIC, ""));

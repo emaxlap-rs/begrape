@@ -43,7 +43,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
-/** Web3j client for BeGrapeLedger (connection and reads; writes are in #28). */
+/**
+ * Client web3j per il registro BeGrapeLedger (connessione e letture; le transazioni sono nella #28).
+ * Purl, licenza e riferimento SBOM si leggono dai log {@code ComponentRegistered}.
+ */
 public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
 
     public static final long CHAIN_ID_ANVIL = 31337;
@@ -55,6 +58,7 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
     private final ScheduledExecutorService executor;
     private final BeGrapeLedger contract;
 
+    /** Dati estratti dall'evento ComponentRegistered. */
     private record Registration(String purl, String license, String sbomRef) {
     }
 
@@ -88,31 +92,41 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         return address;
     }
 
+    // --- rete ---
+
+    /** Verifica in tempo reale che il nodo risponda e appartenga alla rete locale Anvil. */
     @Override
     public boolean isAvailable() {
         try {
-            verifyNetwork();
+            checkChainId();
             return true;
         } catch (RegistryUnreachableException e) {
             return false;
         }
     }
 
-    /** Enforces local Anvil network check (rnf-25) on first connection. */
-    void verifyNetwork() {
-        if (networkVerified) {
-            return;
-        }
+    /** Controlla raggiungibilità e chainId del nodo (rnf-25), aggiornando lo stato di verifica. */
+    private void checkChainId() {
         long chainId;
         try {
             chainId = web3j.ethChainId().send().getChainId().longValueExact();
         } catch (IOException | RuntimeException e) {
+            networkVerified = false;
             throw new RegistryUnreachableException(url, e);
         }
         if (chainId != CHAIN_ID_ANVIL) {
+            networkVerified = false;
             throw new NetworkNotAllowedException(chainId);
         }
         networkVerified = true;
+    }
+
+    /** Verifica la rete locale Anvil (rnf-25) se non è già confermata o dopo un errore di rete. */
+    void verifyNetwork() {
+        if (networkVerified) {
+            return;
+        }
+        checkChainId();
     }
 
     private <T> T read(RemoteFunctionCall<T> call) {
@@ -120,6 +134,7 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         try {
             return call.send();
         } catch (IOException e) {
+            networkVerified = false;
             throw new RegistryUnreachableException(url, e);
         } catch (Exception e) {
             throw new BeGrapeException(
@@ -129,6 +144,8 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         }
     }
 
+    // --- identificativi e log di registrazione ---
+
     static byte[] id(String purl) {
         return Hash.sha3(purl.getBytes(StandardCharsets.UTF_8));
     }
@@ -137,13 +154,13 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         return Numeric.toHexString(bytes);
     }
 
-    /** Reads new ComponentRegistered logs since the last scanned block. */
+    /** Legge i nuovi log ComponentRegistered dall'ultimo blocco esaminato. */
     private synchronized void updateRegistrations() {
         verifyNetwork();
         try {
             BigInteger latest = web3j.ethBlockNumber().send().getBlockNumber();
             if (nextBlock.compareTo(latest) > 0) {
-                return;
+                return; // nessun nuovo blocco
             }
             var filter = new EthFilter(DefaultBlockParameter.valueOf(nextBlock),
                     DefaultBlockParameter.valueOf(latest), address)
@@ -162,6 +179,7 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
             }
             nextBlock = latest.add(BigInteger.ONE);
         } catch (IOException e) {
+            networkVerified = false;
             throw new RegistryUnreachableException(url, e);
         }
     }
@@ -180,6 +198,8 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
                 "Il registro contiene l'id " + idHex + " senza evento di registrazione",
                 "verificare che i log del nodo non siano stati potati (usare un nodo con i log completi)"));
     }
+
+    // --- letture ---
 
     @Override
     public Optional<Component> component(String purl) {
@@ -206,7 +226,7 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         List<byte[]> ids = read(contract.getDependencies(id(purl)));
         List<String> purls = ids.stream().map(b -> purlFromId(hex(b))).toList();
         if (!purls.isEmpty() || read(contract.isRegistered(id(purl)))) {
-            dependencies.put(purl, purls);
+            dependencies.put(purl, purls); // gli archi sono immutabili e possono restare in cache
         }
         return purls;
     }
@@ -254,39 +274,41 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         return order.get((int) index);
     }
 
+    // --- scritture e sottoscrizioni (implementate nella #28) ---
+
     @Override
     public String register(RegistrationRequest request) {
-        throw new UnsupportedOperationException("Implemented in #28");
+        throw new UnsupportedOperationException("Implementato nella #28");
     }
 
     @Override
     public int registerBatch(List<RegistrationRequest> batch) {
-        throw new UnsupportedOperationException("Implemented in #28");
+        throw new UnsupportedOperationException("Implementato nella #28");
     }
 
     @Override
     public void report(String purl, String vulnerabilityId, Severity severity) {
-        throw new UnsupportedOperationException("Implemented in #28");
+        throw new UnsupportedOperationException("Implementato nella #28");
     }
 
     @Override
     public void withdraw(String purl, String vulnerabilityId) {
-        throw new UnsupportedOperationException("Implemented in #28");
+        throw new UnsupportedOperationException("Implementato nella #28");
     }
 
     @Override
     public void grantRole(Role role, String address) {
-        throw new UnsupportedOperationException("Implemented in #28");
+        throw new UnsupportedOperationException("Implementato nella #28");
     }
 
     @Override
     public void revokeRole(Role role, String address) {
-        throw new UnsupportedOperationException("Implemented in #28");
+        throw new UnsupportedOperationException("Implementato nella #28");
     }
 
     @Override
     public Subscription subscribe(Set<String> purl, AlertListener listener) {
-        throw new UnsupportedOperationException("Implemented in #28");
+        throw new UnsupportedOperationException("Implementato nella #28");
     }
 
     @Override
@@ -295,6 +317,7 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         executor.shutdownNow();
     }
 
+    /** Controlla se un valore bytes32 contiene solo zeri. */
     private static final class Arrays32 {
         static boolean isZero(byte[] bytes) {
             for (byte x : bytes) {
