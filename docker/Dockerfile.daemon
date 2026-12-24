@@ -1,0 +1,18 @@
+# Immagine begrape-daemon: build con Maven, esecuzione su JRE 21 con utente non root. Nessuna chiave (rnf-31).
+FROM maven:3.9.16-eclipse-temurin-21-noble AS build
+WORKDIR /src
+COPY pom.xml .
+COPY begrape-core begrape-core
+COPY begrape-daemon begrape-daemon
+# il POM padre elenca anche il plugin: a Maven basta il suo pom.xml
+COPY begrape-maven-plugin/pom.xml begrape-maven-plugin/pom.xml
+RUN mvn -B -q -pl begrape-daemon -am package -DskipTests -Djacoco.skip=true
+
+FROM eclipse-temurin:21.0.13.1_2-jre-noble
+RUN useradd --system --uid 10001 --no-create-home begrape
+COPY --from=build /src/begrape-daemon/target/begrape-daemon.jar /app/begrape-daemon.jar
+# configurazione di esempio, senza segreti; Docker Compose monta al suo posto quella scelta dall'utente
+COPY begrape-daemon/daemon.properties /config/daemon.properties
+USER begrape
+ENTRYPOINT ["java", "-jar", "/app/begrape-daemon.jar"]
+CMD ["--config", "/config/daemon.properties"]
