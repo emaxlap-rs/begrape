@@ -303,6 +303,8 @@ Tutte le 10 variabili presenti in `origin/claude-dev` @ `76420af`.
 | `transazione` | `transaction` | chiave JSON demone | — |
 | `urlNodo` | `nodeUrl` | chiave `daemon.properties` | — |
 | `verifica` | `verify` | comando CLI | — |
+| `—` (assente in `claude-dev`) | `content` | chiave JSON demone | Solo nel canale `webhook`: riassunto leggibile dell'alert, richiesta da Discord |
+| `—` (assente in `claude-dev`) | `text` | chiave JSON demone | Solo nel canale `webhook`: stesso riassunto di `content`, richiesta da Slack |
 
 *Note:* restano invariati `demo/demo.sh`, `begrape-daemon.jar`, `webhook.url`, `log.file`, i valori `log`/`webhook` e `--config`. La libreria esterna `src/smart-contract/lib/forge-std/scripts/vm.py` non si modifica. Confermare con il gruppo se mantenere invariati `docs/gas/misure.csv` e `misure.md` (output del contributo C4 / issue `#43`).
 
