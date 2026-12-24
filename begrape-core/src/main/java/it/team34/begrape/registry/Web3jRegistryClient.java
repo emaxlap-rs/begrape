@@ -1,12 +1,16 @@
 package it.team34.begrape.registry;
 
+import io.reactivex.disposables.Disposable;
 import it.team34.begrape.errors.BeGrapeException;
+import it.team34.begrape.errors.DependencyNotRegisteredException;
+import it.team34.begrape.errors.MissingCredentialsException;
 import it.team34.begrape.errors.NetworkNotAllowedException;
 import it.team34.begrape.errors.RegistryUnreachableException;
 import it.team34.begrape.interfaces.AlertListener;
 import it.team34.begrape.interfaces.RegistryClient;
 import it.team34.begrape.interfaces.Subscription;
 import it.team34.begrape.registry.contract.BeGrapeLedger;
+import it.team34.begrape.types.Alert;
 import it.team34.begrape.types.Component;
 import it.team34.begrape.types.RegistrationRequest;
 import it.team34.begrape.types.Role;
@@ -14,18 +18,29 @@ import it.team34.begrape.types.Severity;
 import it.team34.begrape.types.VulnerabilityReport;
 import okhttp3.OkHttpClient;
 import org.web3j.abi.EventEncoder;
+import org.web3j.abi.FunctionReturnDecoder;
+import org.web3j.abi.TypeReference;
+import org.web3j.abi.datatypes.Type;
+import org.web3j.abi.datatypes.Utf8String;
+import org.web3j.abi.datatypes.generated.Uint8;
 import org.web3j.crypto.Credentials;
 import org.web3j.crypto.Hash;
 import org.web3j.protocol.Web3j;
 import org.web3j.protocol.core.DefaultBlockParameter;
+import org.web3j.protocol.core.DefaultBlockParameterName;
 import org.web3j.protocol.core.RemoteFunctionCall;
+import org.web3j.protocol.core.Response;
 import org.web3j.protocol.core.methods.request.EthFilter;
+import org.web3j.protocol.core.methods.request.Transaction;
+import org.web3j.protocol.core.methods.response.EthEstimateGas;
 import org.web3j.protocol.core.methods.response.Log;
+import org.web3j.protocol.core.methods.response.TransactionReceipt;
+import org.web3j.protocol.exceptions.TransactionException;
 import org.web3j.protocol.http.HttpService;
 import org.web3j.tx.RawTransactionManager;
 import org.web3j.tx.ReadonlyTransactionManager;
 import org.web3j.tx.TransactionManager;
-import org.web3j.tx.gas.DefaultGasProvider;
+import org.web3j.tx.gas.ContractGasProvider;
 import org.web3j.tx.response.PollingTransactionReceiptProcessor;
 import org.web3j.utils.Numeric;
 
@@ -35,6 +50,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,19 +60,30 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 
 /**
- * Client web3j per il registro BeGrapeLedger (connessione e letture; le transazioni sono nella #28).
- * Purl, licenza e riferimento SBOM si leggono dai log {@code ComponentRegistered}.
+ * Client web3j per il registro BeGrapeLedger. Purl, licenza e riferimento SBOM si leggono dai log
+ * {@code ComponentRegistered} (il contratto non li tiene in storage); le chiusure e la mappa id → purl stanno in cache
+ * perché non cambiano, le segnalazioni no (§6.6). Ogni scrittura fa una sola {@code eth_estimateGas}: un revert
+ * si decodifica prima di spendere gas e il limite è la stima × 1,2 (§6.5).
  */
 public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
 
     public static final long CHAIN_ID_ANVIL = 31337;
+    static final long MAX_BATCH_GAS = 15_000_000;
+    private static final int ALERT_ATTEMPTS = 3;
+    private static final System.Logger LOGGER = System.getLogger(Web3jRegistryClient.class.getName());
     private static final String REGISTRATION_SIGNATURE = EventEncoder.encode(BeGrapeLedger.COMPONENTREGISTERED_EVENT);
+    private static final String ALERT_SIGNATURE = EventEncoder.encode(BeGrapeLedger.ALERT_EVENT);
+    private static final String REPORT_SIGNATURE = EventEncoder.encode(BeGrapeLedger.VULNERABILITYREPORTED_EVENT);
 
     private final String url;
     private final String address;
+    private final Optional<Credentials> credentials;
     private final Web3j web3j;
     private final ScheduledExecutorService executor;
     private final BeGrapeLedger contract;
+    private final TransactionManager transactions;
+    private final EstimatedGas gas = new EstimatedGas();
+    private final RevertDecoder decoder = new RevertDecoder(this::purlFromIdOrId);
 
     /** Dati estratti dall'evento ComponentRegistered. */
     private record Registration(String purl, String license, String sbomRef) {
@@ -72,6 +99,7 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
                                Duration timeout) {
         this.url = nodeUrl;
         this.address = registryAddress;
+        this.credentials = credentials;
         OkHttpClient http = new OkHttpClient.Builder()
                 .connectTimeout(timeout).readTimeout(timeout).writeTimeout(timeout).build();
         this.executor = Executors.newScheduledThreadPool(2, r -> {
@@ -85,7 +113,25 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
                         new PollingTransactionReceiptProcessor(web3j, 200, Math.max(1, (int) (timeout.toMillis() / 200)))))
                 .orElseGet(() -> new ReadonlyTransactionManager(web3j,
                         "0x0000000000000000000000000000000000000000"));
-        this.contract = BeGrapeLedger.load(registryAddress, web3j, tm, new DefaultGasProvider());
+        this.transactions = tm;
+        this.contract = BeGrapeLedger.load(registryAddress, web3j, tm, gas);
+    }
+
+    /** Distribuisce un nuovo registro (test, demo); restituisce l'indirizzo. */
+    public static String deploy(String nodeUrl, Credentials credentials, Duration timeout) {
+        try (var c = new Web3jRegistryClient(nodeUrl, "0x0000000000000000000000000000000000000000",
+                Optional.of(credentials), timeout)) {
+            c.verifyNetwork();
+            BigInteger estimate = c.estimate(Transaction.createContractTransaction(
+                    credentials.getAddress(), null, null, BeGrapeLedger.BINARY));
+            c.gas.set(estimate);
+            return BeGrapeLedger.deploy(c.web3j, c.transactions, c.gas).send().getContractAddress();
+        } catch (BeGrapeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BeGrapeException("Deploy del registro non riuscito: " + e.getMessage(),
+                    "controllare che il nodo sia Anvil e che l'account abbia fondi", e);
+        }
     }
 
     public String address() {
@@ -199,6 +245,15 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
                 "verificare che i log del nodo non siano stati potati (usare un nodo con i log completi)"));
     }
 
+    /** Come {@link #purlFromId}, ma se il purl non è noto restituisce l'id: serve per i messaggi d'errore. */
+    private String purlFromIdOrId(String idHex) {
+        try {
+            return registration(idHex).map(Registration::purl).orElse(idHex);
+        } catch (BeGrapeException e) {
+            return idHex;
+        }
+    }
+
     // --- letture ---
 
     @Override
@@ -274,47 +329,240 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         return order.get((int) index);
     }
 
-    // --- scritture e sottoscrizioni (implementate nella #28) ---
+    // --- scritture ---
 
-    @Override
-    public String register(RegistrationRequest request) {
-        throw new UnsupportedOperationException("Implementato nella #28");
+    private Credentials credentialsFor(String operation) {
+        return credentials.orElseThrow(() -> new MissingCredentialsException(operation));
+    }
+
+    /** Una sola eth_estimateGas; un revert si decodifica qui, prima di spendere gas (§6.5). */
+    private BigInteger estimate(Transaction tx) {
+        try {
+            EthEstimateGas response = web3j.ethEstimateGas(tx).send();
+            if (response.hasError()) {
+                throw decoder.decode(revertData(response.getError()), tx.getFrom());
+            }
+            return response.getAmountUsed();
+        } catch (IOException e) {
+            networkVerified = false;
+            throw new RegistryUnreachableException(url, e);
+        }
+    }
+
+    private static String revertData(Response.Error error) {
+        Object data = error.getData();
+        if (data instanceof String s && s.startsWith("0x")) {
+            return s;
+        }
+        String text = String.valueOf(data);
+        int i = text.indexOf("0x");
+        return i >= 0 ? text.substring(i).replaceAll("[^0-9a-fA-Fx].*", "") : error.getMessage();
+    }
+
+    /** Stima, imposta il limite a stima × 1,2 e invia attendendo la ricevuta. */
+    private synchronized TransactionReceipt send(String operation, RemoteFunctionCall<TransactionReceipt> call) {
+        Credentials c = credentialsFor(operation);
+        verifyNetwork();
+        BigInteger estimate = estimate(Transaction.createEthCallTransaction(c.getAddress(), address, call.encodeFunctionCall()));
+        return sendWithEstimate(operation, call, estimate);
+    }
+
+    private TransactionReceipt sendWithEstimate(String operation, RemoteFunctionCall<TransactionReceipt> call,
+                                                BigInteger estimate) {
+        gas.set(estimate);
+        try {
+            return call.send();
+        } catch (IOException e) {
+            networkVerified = false;
+            throw new RegistryUnreachableException(url, e);
+        } catch (TransactionException e) {
+            throw new BeGrapeException("La transazione " + operation + " è fallita: " + e.getMessage(),
+                    "ripetere l'operazione; se persiste controllare lo stato del registro con le funzioni di lettura", e);
+        } catch (Exception e) {
+            throw new BeGrapeException("Invio della transazione " + operation + " non riuscito: " + e.getMessage(),
+                    "controllare il nodo e le credenziali", e);
+        }
     }
 
     @Override
-    public int registerBatch(List<RegistrationRequest> batch) {
-        throw new UnsupportedOperationException("Implementato nella #28");
+    public String register(RegistrationRequest request) {
+        send("register", contract.register(request.purl(), request.license(), hash(request),
+                request.sbomRef().orElse(""), request.dependencies().stream().map(Web3jRegistryClient::id).toList()));
+        return hex(id(request.purl()));
+    }
+
+    private static byte[] hash(RegistrationRequest request) {
+        return request.sbomHash().map(Numeric::hexStringToByteArray).orElse(new byte[32]);
+    }
+
+    @Override
+    public synchronized int registerBatch(List<RegistrationRequest> batch) {
+        if (batch.isEmpty()) {
+            return 0;
+        }
+        Credentials c = credentialsFor("registerBatch");
+        verifyNetwork();
+        Map<String, String> names = new HashMap<>();
+        List<BeGrapeLedger.ComponentRegistration> entries = new ArrayList<>();
+        for (RegistrationRequest r : batch) {
+            names.put(hex(id(r.purl())), r.purl());
+            r.dependencies().forEach(d -> names.put(hex(id(d)), d));
+            entries.add(new BeGrapeLedger.ComponentRegistration(r.purl(), r.license(), hash(r),
+                    r.sbomRef().orElse(""), r.dependencies().stream().map(Web3jRegistryClient::id).toList()));
+        }
+        var call = contract.registerBatch(entries);
+        BigInteger estimate;
+        try {
+            estimate = estimate(Transaction.createEthCallTransaction(c.getAddress(), address, call.encodeFunctionCall()));
+        } catch (BeGrapeException e) {
+            // ri-decodifica con i purl del lotto, che possono non essere ancora nei log
+            throw withBatchNames(e, names);
+        }
+        if (estimate.longValue() > MAX_BATCH_GAS && batch.size() > 1) {
+            int half = batch.size() / 2;
+            return registerBatch(batch.subList(0, half)) + registerBatch(batch.subList(half, batch.size()));
+        }
+        TransactionReceipt receipt = sendWithEstimate("registerBatch", call, estimate);
+        return (int) receipt.getLogs().stream()
+                .filter(l -> !l.getTopics().isEmpty() && l.getTopics().get(0).equals(REGISTRATION_SIGNATURE)).count();
+    }
+
+    private static BeGrapeException withBatchNames(BeGrapeException e, Map<String, String> names) {
+        if (e instanceof DependencyNotRegisteredException) {
+            for (var entry : names.entrySet()) {
+                if (e.getMessage().contains(entry.getKey())) {
+                    return new DependencyNotRegisteredException(entry.getValue());
+                }
+            }
+        }
+        return e;
     }
 
     @Override
     public void report(String purl, String vulnerabilityId, Severity severity) {
-        throw new UnsupportedOperationException("Implementato nella #28");
+        send("report", contract.report(purl, IdCodec.encode(vulnerabilityId), BigInteger.valueOf(severity.ordinal())));
     }
 
     @Override
     public void withdraw(String purl, String vulnerabilityId) {
-        throw new UnsupportedOperationException("Implementato nella #28");
+        send("withdraw", contract.withdraw(purl, IdCodec.encode(vulnerabilityId)));
     }
 
     @Override
     public void grantRole(Role role, String address) {
-        throw new UnsupportedOperationException("Implementato nella #28");
+        send("grantRole", contract.grantRole(roleId(role), address));
     }
 
     @Override
     public void revokeRole(Role role, String address) {
-        throw new UnsupportedOperationException("Implementato nella #28");
+        send("revokeRole", contract.revokeRole(roleId(role), address));
     }
+
+    private static byte[] roleId(Role role) {
+        return Hash.sha3(role.contractName().getBytes(StandardCharsets.UTF_8));
+    }
+
+    // --- sottoscrizione (rf-09_01) ---
 
     @Override
     public Subscription subscribe(Set<String> purl, AlertListener listener) {
-        throw new UnsupportedOperationException("Implementato nella #28");
+        verifyNetwork();
+        String[] ids = purl.stream().map(p -> hex(id(p))).toArray(String[]::new);
+        var filter = new EthFilter(DefaultBlockParameterName.LATEST, DefaultBlockParameterName.LATEST, address)
+                .addSingleTopic(ALERT_SIGNATURE).addOptionalTopics(ids);
+        Map<String, TransactionReceipt> receipts = new ConcurrentHashMap<>();
+        Disposable d = web3j.ethLogFlowable(filter).subscribe(
+                log -> deliver(log, receipts, listener),
+                error -> LOGGER.log(System.Logger.Level.ERROR, "Sottoscrizione agli alert interrotta", error));
+        return d::dispose;
+    }
+
+    /**
+     * Consegna un alert. Nessun errore deve uscire da qui: RxJava chiuderebbe la sottoscrizione e gli alert successivi
+     * andrebbero persi in silenzio. Le letture dal nodo si ritentano fino a tre volte.
+     */
+    private void deliver(Log log, Map<String, TransactionReceipt> receipts, AlertListener listener) {
+        for (int attempt = 1; attempt <= ALERT_ATTEMPTS; attempt++) {
+            Alert alert;
+            try {
+                alert = alert(log, receipts);
+            } catch (IOException | RuntimeException e) {
+                if (attempt == ALERT_ATTEMPTS) {
+                    LOGGER.log(System.Logger.Level.ERROR,
+                            "Alert della transazione " + log.getTransactionHash() + " non consegnato", e);
+                    return;
+                }
+                try {
+                    Thread.sleep(1000L * attempt);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                continue;
+            }
+            try {
+                listener.onAlert(alert);
+            } catch (RuntimeException e) {
+                LOGGER.log(System.Logger.Level.ERROR, "Il ricevitore non ha gestito l'alert " + alert, e);
+            }
+            return;
+        }
+    }
+
+    /** Ricava origine e gravità dalla segnalazione nella stessa transazione (scelta del gruppo, C5). */
+    private Alert alert(Log log, Map<String, TransactionReceipt> receipts) throws IOException {
+        String affected = purlFromId(log.getTopics().get(1));
+        String vulnerabilityId = IdCodec.decode(log.getTopics().get(2));
+        String tx = log.getTransactionHash();
+        TransactionReceipt receipt = receipts.get(tx);
+        if (receipt == null) {
+            receipt = web3j.ethGetTransactionReceipt(tx).send().getTransactionReceipt().orElseThrow();
+            receipts.put(tx, receipt);
+        }
+        String origin = affected;
+        Severity severity = Severity.UNKNOWN;
+        for (Log l : receipt.getLogs()) {
+            if (l.getTopics().size() == 4 && l.getTopics().get(0).equals(REPORT_SIGNATURE)
+                    && l.getTopics().get(2).equals(log.getTopics().get(2))) {
+                origin = purlFromId(l.getTopics().get(1));
+                @SuppressWarnings("rawtypes")
+                List<Type> data = FunctionReturnDecoder.decode(l.getData(),
+                        List.of((TypeReference) new TypeReference<Uint8>() { },
+                                (TypeReference) new TypeReference<Utf8String>() { }));
+                severity = Severity.values()[((Uint8) data.get(0)).getValue().intValue()];
+            }
+        }
+        return new Alert(affected, origin, vulnerabilityId, severity, log.getBlockNumber().longValue(), tx);
     }
 
     @Override
     public void close() {
         web3j.shutdown();
         executor.shutdownNow();
+    }
+
+    /** Fornisce al wrapper il limite di gas stimato per la prossima transazione: mai un valore fisso (§6.5). */
+    static final class EstimatedGas implements ContractGasProvider {
+        private BigInteger limit = BigInteger.ZERO;
+
+        void set(BigInteger estimate) {
+            limit = estimate.multiply(BigInteger.valueOf(12)).divide(BigInteger.TEN);
+        }
+
+        @Override
+        public BigInteger getGasPrice() {
+            return BigInteger.valueOf(2_000_000_000L);
+        }
+
+        @Override
+        public BigInteger getGasLimit(Transaction tx) {
+            return limit;
+        }
+
+        @Override
+        public BigInteger getGasLimit() {
+            return limit;
+        }
     }
 
     /** Controlla se un valore bytes32 contiene solo zeri. */
