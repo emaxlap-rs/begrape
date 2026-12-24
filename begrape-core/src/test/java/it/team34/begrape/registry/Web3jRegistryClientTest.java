@@ -360,6 +360,30 @@ class Web3jRegistryClientTest {
     }
 
     @Test
+    @Tag("rf-09_01")
+    @DisplayName("rf-09_01 un errore del ricevitore non chiude la sottoscrizione")
+    void listenerErrorKeepsSubscription() {
+        String leaf = "pkg:maven/it.test/foglia@1.0.0";
+        String root = "pkg:maven/it.test/radice@1.0.0";
+        registrantClient.registerBatch(List.of(
+                RegistrationRequest.dependency(leaf, "MIT", List.of()),
+                RegistrationRequest.dependency(root, "MIT", List.of(leaf))));
+        List<String> received = new CopyOnWriteArrayList<>();
+        try (var subscription = reader.subscribe(Set.of(root), alert -> {
+            received.add(alert.vulnerabilityId());
+            if (received.size() == 1) {
+                throw new IllegalStateException("errore di prova");
+            }
+        })) {
+            reporterClient.report(leaf, "CVE-2020-0001", Severity.HIGH);
+            await().atMost(Duration.ofSeconds(10)).until(() -> received.size() == 1);
+            reporterClient.report(leaf, "CVE-2020-0002", Severity.HIGH);
+            await().atMost(Duration.ofSeconds(10)).until(() -> received.size() == 2);
+        }
+        assertThat(received).containsExactly("CVE-2020-0001", "CVE-2020-0002");
+    }
+
+    @Test
     @Tag("rf-13_01")
     @Tag("rf-13_02")
     @DisplayName("rf-13_01 rf-13_02 concessione e revoca da parte dell'amministratore")

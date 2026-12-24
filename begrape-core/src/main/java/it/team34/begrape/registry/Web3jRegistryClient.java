@@ -69,6 +69,8 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
 
     public static final long CHAIN_ID_ANVIL = 31337;
     static final long MAX_BATCH_GAS = 15_000_000;
+    private static final int ALERT_ATTEMPTS = 3;
+    private static final System.Logger LOGGER = System.getLogger(Web3jRegistryClient.class.getName());
     private static final String REGISTRATION_SIGNATURE = EventEncoder.encode(BeGrapeLedger.COMPONENTREGISTERED_EVENT);
     private static final String ALERT_SIGNATURE = EventEncoder.encode(BeGrapeLedger.ALERT_EVENT);
     private static final String REPORT_SIGNATURE = EventEncoder.encode(BeGrapeLedger.VULNERABILITYREPORTED_EVENT);
@@ -470,9 +472,41 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
                 .addSingleTopic(ALERT_SIGNATURE).addOptionalTopics(ids);
         Map<String, TransactionReceipt> receipts = new ConcurrentHashMap<>();
         Disposable d = web3j.ethLogFlowable(filter).subscribe(
-                log -> listener.onAlert(alert(log, receipts)),
-                error -> { /* il polling si interrompe: l'errore resta nel log di web3j */ });
+                log -> deliver(log, receipts, listener),
+                error -> LOGGER.log(System.Logger.Level.ERROR, "Sottoscrizione agli alert interrotta", error));
         return d::dispose;
+    }
+
+    /**
+     * Consegna un alert. Nessun errore deve uscire da qui: RxJava chiuderebbe la sottoscrizione e gli alert successivi
+     * andrebbero persi in silenzio. Le letture dal nodo si ritentano fino a tre volte.
+     */
+    private void deliver(Log log, Map<String, TransactionReceipt> receipts, AlertListener listener) {
+        for (int attempt = 1; attempt <= ALERT_ATTEMPTS; attempt++) {
+            Alert alert;
+            try {
+                alert = alert(log, receipts);
+            } catch (IOException | RuntimeException e) {
+                if (attempt == ALERT_ATTEMPTS) {
+                    LOGGER.log(System.Logger.Level.ERROR,
+                            "Alert della transazione " + log.getTransactionHash() + " non consegnato", e);
+                    return;
+                }
+                try {
+                    Thread.sleep(1000L * attempt);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                continue;
+            }
+            try {
+                listener.onAlert(alert);
+            } catch (RuntimeException e) {
+                LOGGER.log(System.Logger.Level.ERROR, "Il ricevitore non ha gestito l'alert " + alert, e);
+            }
+            return;
+        }
     }
 
     /** Ricava origine e gravità dalla segnalazione nella stessa transazione (scelta del gruppo, C5). */
