@@ -79,6 +79,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `DemoneTest` | `DaemonTest` | test | Proposta da confermare (non nella bozza di `#9`) |
 | `DipendenzaNonRegistrataException` | `DependencyNotRegisteredException` | eccezione | — |
 | `DocumentoSbom` | `SbomDocument` | record | — |
+| `Esito` | `Outcome` | record | Annidato in `ServizioRegistrazione` |
 | `EsitoVerifica` | `IntegrityOutcome` | enum | Costanti: `CONFORME`→`COMPLIANT`, `NON_CONFORME`→`NOT_COMPLIANT`, `NON_VERIFICABILE`→`NOT_VERIFIABLE` |
 | `Fabbrica` | `AdapterFactory` | plugin | — |
 | `FlussoVerifica` | `VerificationFlow` | plugin | — |
@@ -205,12 +206,15 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `registraBatch()` | `registerBatch()` | metodo | — |
 | `registrante` | `registrant` | componente record | — |
 | `registraSbom()` | `registerSbom()` | metodo | — |
+| `registrati` | `registered` | componente record | In `Esito` |
 | `registrato()` | `isRegistered()` | metodo | — |
 | `registroDisponibile()` | `isRegistryAvailable()` | builder | — |
 | `revoca()` | `revoke()` | metodo | — |
 | `revocaRuolo()` | `revokeRole()` | metodo | — |
 | `riferimento` | `sbomRef` | componente record | — |
+| `riferimentoProgetto` | `projectRef` | componente record | In `Esito` |
 | `ritira()` | `withdraw()` | metodo | — |
+| `scartati` | `discarded` | componente record | In `Esito` |
 | `segnala()` | `report()` | metodo | — |
 | `segnalataAttiva()` | `isActivelyReported()` | metodo | — |
 | `segnalatore` | `reporter` | componente record | — |
