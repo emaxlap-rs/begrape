@@ -79,6 +79,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `DemoneTest` | `DaemonTest` | test | Proposta da confermare (non nella bozza di `#9`) |
 | `DipendenzaNonRegistrataException` | `DependencyNotRegisteredException` | eccezione | — |
 | `DocumentoSbom` | `SbomDocument` | record | — |
+| `Esito` | `Outcome` | record | Annidato in `ServizioRegistrazione` |
 | `EsitoVerifica` | `IntegrityOutcome` | enum | Costanti: `CONFORME`→`COMPLIANT`, `NON_CONFORME`→`NOT_COMPLIANT`, `NON_VERIFICABILE`→`NOT_VERIFIABLE` |
 | `Fabbrica` | `AdapterFactory` | plugin | — |
 | `FlussoVerifica` | `VerificationFlow` | plugin | — |
@@ -153,6 +154,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `archivia()` | `store()` | metodo | — |
 | `archivio()` | `archive()` | builder | — |
 | `attiva()` | `isActive()` | metodo | — |
+| `avvia()` | `start()` | metodo | Statico in `Principale` |
 | `avvisi()` | `warnings()` | builder | — |
 | `azioneCorrettiva()` | `correctiveAction()` | metodo | — |
 | `blocco` | `block` | componente record | — |
@@ -187,6 +189,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `idVulnerabilita` | `vulnerabilityId` | componente record | — |
 | `ignorate` | `ignored` | componente record | — |
 | `indirizzoRegistro()` | `registryAddress()` | builder | — |
+| `leggi()` | `read()` | metodo | Statico in `ConfigurazioneDemone` |
 | `licenza` | `license` | componente record | — |
 | `licenzaDi()` | `licenseOf()` | metodo | — |
 | `licenze` | `licenses` | componente record | — |
@@ -203,12 +206,15 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `registraBatch()` | `registerBatch()` | metodo | — |
 | `registrante` | `registrant` | componente record | — |
 | `registraSbom()` | `registerSbom()` | metodo | — |
+| `registrati` | `registered` | componente record | In `Esito` |
 | `registrato()` | `isRegistered()` | metodo | — |
 | `registroDisponibile()` | `isRegistryAvailable()` | builder | — |
 | `revoca()` | `revoke()` | metodo | — |
 | `revocaRuolo()` | `revokeRole()` | metodo | — |
 | `riferimento` | `sbomRef` | componente record | — |
+| `riferimentoProgetto` | `projectRef` | componente record | In `Esito` |
 | `ritira()` | `withdraw()` | metodo | — |
+| `scartati` | `discarded` | componente record | In `Esito` |
 | `segnala()` | `report()` | metodo | — |
 | `segnalataAttiva()` | `isActivelyReported()` | metodo | — |
 | `segnalatore` | `reporter` | componente record | — |
@@ -305,6 +311,7 @@ Tutte le 10 variabili presenti in `origin/claude-dev` @ `76420af`.
 | `verifica` | `verify` | comando CLI | — |
 | `—` (assente in `claude-dev`) | `content` | chiave JSON demone | Solo nel canale `webhook`: riassunto leggibile dell'alert, richiesta da Discord |
 | `—` (assente in `claude-dev`) | `text` | chiave JSON demone | Solo nel canale `webhook`: stesso riassunto di `content`, richiesta da Slack |
+| `—` (assente in `claude-dev`) | `webhook.timeoutSeconds` | chiave `daemon.properties` | Attesa per ogni tentativo del webhook (predefinito 5 s); `timeoutSeconds` vale solo per il nodo |
 
 *Note:* restano invariati `demo/demo.sh`, `begrape-daemon.jar`, `webhook.url`, `log.file`, i valori `log`/`webhook` e `--config`. La libreria esterna `src/smart-contract/lib/forge-std/scripts/vm.py` non si modifica. Confermare con il gruppo se mantenere invariati `docs/gas/misure.csv` e `misure.md` (output del contributo C4 / issue `#43`).
 
