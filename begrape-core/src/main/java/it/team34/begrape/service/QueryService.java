@@ -12,6 +12,7 @@ import it.team34.begrape.types.VulnerabilityReport;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -52,7 +53,8 @@ public class QueryService {
     }
 
     public SecurityStatus securityStatus(String purl) {
-        return securityStatus(List.of(purl)).values().iterator().next();
+        // singletonList ammette null, che viene poi rifiutato dalla canonicalizzazione con InvalidPurlException.
+        return securityStatus(Collections.singletonList(purl)).values().iterator().next();
     }
 
     /**
