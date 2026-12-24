@@ -153,6 +153,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `archivia()` | `store()` | metodo | — |
 | `archivio()` | `archive()` | builder | — |
 | `attiva()` | `isActive()` | metodo | — |
+| `avvia()` | `start()` | metodo | Statico in `Principale` |
 | `avvisi()` | `warnings()` | builder | — |
 | `azioneCorrettiva()` | `correctiveAction()` | metodo | — |
 | `blocco` | `block` | componente record | — |
@@ -187,6 +188,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `idVulnerabilita` | `vulnerabilityId` | componente record | — |
 | `ignorate` | `ignored` | componente record | — |
 | `indirizzoRegistro()` | `registryAddress()` | builder | — |
+| `leggi()` | `read()` | metodo | Statico in `ConfigurazioneDemone` |
 | `licenza` | `license` | componente record | — |
 | `licenzaDi()` | `licenseOf()` | metodo | — |
 | `licenze` | `licenses` | componente record | — |
@@ -305,6 +307,7 @@ Tutte le 10 variabili presenti in `origin/claude-dev` @ `76420af`.
 | `verifica` | `verify` | comando CLI | — |
 | `—` (assente in `claude-dev`) | `content` | chiave JSON demone | Solo nel canale `webhook`: riassunto leggibile dell'alert, richiesta da Discord |
 | `—` (assente in `claude-dev`) | `text` | chiave JSON demone | Solo nel canale `webhook`: stesso riassunto di `content`, richiesta da Slack |
+| `—` (assente in `claude-dev`) | `webhook.timeoutSeconds` | chiave `daemon.properties` | Attesa per ogni tentativo del webhook (predefinito 5 s); `timeoutSeconds` vale solo per il nodo |
 
 *Note:* restano invariati `demo/demo.sh`, `begrape-daemon.jar`, `webhook.url`, `log.file`, i valori `log`/`webhook` e `--config`. La libreria esterna `src/smart-contract/lib/forge-std/scripts/vm.py` non si modifica. Confermare con il gruppo se mantenere invariati `docs/gas/misure.csv` e `misure.md` (output del contributo C4 / issue `#43`).
 
