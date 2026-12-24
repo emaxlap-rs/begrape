@@ -27,7 +27,8 @@ public class FileSystemArchive implements SbomArchive {
             Files.write(file, sbom);
             return file.toUri().toString();
         } catch (IOException e) {
-            throw new ArchiveUnreachableException(directory.toString(), e);
+            throw new ArchiveUnreachableException("Impossibile scrivere nella cartella dell'archivio locale " + directory,
+                    "verificare che il percorso sia una cartella, i permessi di scrittura e lo spazio su disco", e);
         }
     }
 
@@ -40,7 +41,9 @@ public class FileSystemArchive implements SbomArchive {
         try {
             return Files.readAllBytes(Path.of(URI.create(sbomRef)));
         } catch (IOException | IllegalArgumentException e) {
-            throw new ArchiveUnreachableException(sbomRef, e);
+            throw new ArchiveUnreachableException("Impossibile leggere il file dell'archivio locale " + sbomRef,
+                    "verificare che il riferimento sia un percorso file:/// completo, che il file esista "
+                            + "e i permessi di lettura su file e cartella", e);
         }
     }
 }

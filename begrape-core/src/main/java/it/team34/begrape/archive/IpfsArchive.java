@@ -1,5 +1,6 @@
 package it.team34.begrape.archive;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import it.team34.begrape.errors.ArchiveUnreachableException;
 import it.team34.begrape.errors.BeGrapeException;
@@ -18,11 +19,17 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.regex.Pattern;
 
 /** Archivio su IPFS tramite l'API HTTP di Kubo, con java.net.http (rf-06_05, rnf-06). */
 public class IpfsArchive implements SbomArchive {
 
     private static final String PREFIX = "ipfs://";
+    /**
+     * CIDv0: multihash SHA-256 in base58btc, sempre 46 caratteri. CIDv1: base32 minuscolo (prefisso b), l'unica base
+     * che Kubo restituisce ad add; "a" e poi "e"-"h" codificano la versione 1, il digest è di almeno 32 byte.
+     */
+    private static final Pattern CID = Pattern.compile("Qm[1-9A-HJ-NP-Za-km-z]{44}|ba[e-h][a-z2-7]{56,}");
 
     private final URI api;
     private final Duration timeout;
@@ -52,11 +59,11 @@ public class IpfsArchive implements SbomArchive {
                 .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build();
         byte[] response = send(request);
         try {
-            String cid = new ObjectMapper().readTree(response).path("Hash").asText();
-            if (cid.isBlank()) {
-                throw new ArchiveUnreachableException(api + " (risposta senza CID)");
+            JsonNode hash = new ObjectMapper().readTree(response).path("Hash");
+            if (!hash.isTextual() || !CID.matcher(hash.textValue()).matches()) {
+                throw new ArchiveUnreachableException(api + " (risposta senza un CID valido)");
             }
-            return PREFIX + cid;
+            return PREFIX + hash.textValue();
         } catch (IOException e) {
             throw new ArchiveUnreachableException(api.toString(), e);
         }
