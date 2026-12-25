@@ -49,3 +49,26 @@ services:
       BEGRAPE_IPFS_URL: ${BEGRAPE_IPFS_URL-}
     networks: [begrape]
     profiles: [tools]
+
+  # Nessuna chiave privata: il demone legge soltanto il registro (rnf-31).
+  daemon:
+    image: begrape-daemon
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.daemon
+    volumes:
+      - type: bind
+        source: ${BEGRAPE_DAEMON_CONFIG:-./begrape-daemon/daemon.properties}
+        target: /config/daemon.properties
+        read_only: true
+        bind:
+          # se il file manca l'avvio fallisce, invece di creare sull'host una cartella con quel nome
+          create_host_path: false
+    environment:
+      BEGRAPE_NODE_URL: http://anvil:8545
+      BEGRAPE_REGISTRY_ADDRESS: ${BEGRAPE_REGISTRY_ADDRESS-}
+    depends_on:
+      anvil:
+        condition: service_healthy
+    networks: [begrape]
+    profiles: [daemon]
