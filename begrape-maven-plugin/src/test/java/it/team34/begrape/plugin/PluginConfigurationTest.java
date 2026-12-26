@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -110,5 +111,33 @@ class PluginConfigurationTest {
         assertThatThrownBy(() -> PluginConfiguration.resolve(
                 new PluginConfiguration.Raw(null, null, null, null, null, null, null, folder.toString(), null),
                 Map.of(), project)).hasMessageContaining("non esiste");
+    }
+
+    @Test
+    @Tag("rnf-10")
+    @DisplayName("rnf-10 una chiave indicata per errore in un altro parametro non compare nel messaggio")
+    void keyInWrongParameter() {
+        assertThatThrownBy(() -> PluginConfiguration.resolve(
+                new PluginConfiguration.Raw(null, null, null, null, null, null, null, KEY, null), Map.of(), dir))
+                .hasMessageContaining("begrape.registrantKeyFile").hasMessageContaining("Azione:").hasMessageNotContaining(KEY);
+        assertThatThrownBy(() -> PluginConfiguration.resolve(
+                new PluginConfiguration.Raw(null, null, "0x" + KEY, null, null, null, null, null, null), Map.of(), dir))
+                .hasMessageContaining("begrape.registryAddress").hasMessageNotContaining(KEY);
+    }
+
+    @Test
+    @Tag("rf-04_03")
+    @DisplayName("rf-04_03 URL di IPFS non valido: l'errore nomina il parametro")
+    void invalidIpfsUrl() {
+        for (String url : List.of("http://a b", "file:relativo")) {
+            assertThatThrownBy(() -> PluginConfiguration.resolve(
+                    new PluginConfiguration.Raw(null, null, null, null, null, url, null, null, null), Map.of(), dir)).as(url)
+                    .isInstanceOf(InvalidParameterException.class)
+                    .hasMessageContaining("begrape.ipfsUrl").hasMessageContaining("Azione:");
+        }
+        String folder = dir.toUri().toString();
+        assertThat(PluginConfiguration.resolve(
+                new PluginConfiguration.Raw(null, null, null, null, null, folder, null, null, null), Map.of(), dir).ipfsUrl())
+                .isEqualTo(folder);
     }
 }

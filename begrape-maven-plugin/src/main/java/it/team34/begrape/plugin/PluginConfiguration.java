@@ -3,6 +3,7 @@ package it.team34.begrape.plugin;
 import it.team34.begrape.types.Severity;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -25,6 +26,7 @@ public record PluginConfiguration(Severity threshold, String nodeUrl, String reg
     public static final String DEFAULT_IPFS_URL = "http://127.0.0.1:5001";
     public static final String DEFAULT_GRYPE_PATH = "grype";
     public static final int DEFAULT_TIMEOUT_SECONDS = 30;
+    private static final String KEY_FORMAT = "(0x)?[0-9a-fA-F]{64}";
 
     @Override
     public String toString() {
@@ -47,7 +49,7 @@ public record PluginConfiguration(Severity threshold, String nodeUrl, String reg
                 address(first(raw.registryAddress(), environment.get("BEGRAPE_REGISTRY_ADDRESS"), DEFAULT_REGISTRY_ADDRESS)),
                 raw.failIfRegistryUnreachable() == null || raw.failIfRegistryUnreachable(),
                 first(raw.grypePath(), environment.get("BEGRAPE_GRYPE_PATH"), DEFAULT_GRYPE_PATH),
-                first(raw.ipfsUrl(), environment.get("BEGRAPE_IPFS_URL"), DEFAULT_IPFS_URL),
+                ipfsUrl(first(raw.ipfsUrl(), environment.get("BEGRAPE_IPFS_URL"), DEFAULT_IPFS_URL)),
                 timeout(raw.timeoutSeconds()),
                 key("begrape.registrantKeyFile", raw.registrantKeyFile(), environment.get("BEGRAPE_REGISTRANT_KEY"), projectDir),
                 key("begrape.reporterKeyFile", raw.reporterKeyFile(), environment.get("BEGRAPE_REPORTER_KEY"), projectDir));
@@ -74,10 +76,24 @@ public record PluginConfiguration(Severity threshold, String nodeUrl, String reg
 
     private static String address(String value) {
         if (!value.matches("0x[0-9a-fA-F]{40}")) {
-            throw new InvalidParameterException("begrape.registryAddress", "\"" + value + "\" non è un indirizzo EVM",
+            // il messaggio non riporta il valore: potrebbe essere una chiave indicata per errore (rnf-10)
+            throw new InvalidParameterException("begrape.registryAddress", "il valore non è un indirizzo EVM",
                     "indicare l'indirizzo del registro (0x seguito da 40 cifre esadecimali)");
         }
         return value;
+    }
+
+    private static String ipfsUrl(String value) {
+        try {
+            URI uri = URI.create(value);
+            if ("file".equalsIgnoreCase(uri.getScheme())) {
+                Path.of(uri);
+            }
+            return value;
+        } catch (IllegalArgumentException e) {
+            throw new InvalidParameterException("begrape.ipfsUrl", "\"" + value + "\" non è un URL valido",
+                    "indicare l'URL completo, per esempio http://127.0.0.1:5001 oppure file:///percorso/archivio");
+        }
     }
 
     private static Duration timeout(Integer seconds) {
@@ -92,6 +108,11 @@ public record PluginConfiguration(Severity threshold, String nodeUrl, String reg
     /** Chiave da file fuori dal progetto, altrimenti dalla variabile d'ambiente (rnf-10). */
     static Optional<String> key(String parameter, String file, String environment, Path projectDir) {
         if (file != null && !file.isBlank()) {
+            if (file.trim().matches(KEY_FORMAT)) {
+                // il messaggio non riporta il valore: è una chiave, non un percorso (rnf-10)
+                throw new InvalidParameterException(parameter, "contiene una chiave privata invece del percorso di un file",
+                        "scrivere la chiave in un file fuori dal progetto e indicarne il percorso, o usare la variabile d'ambiente");
+            }
             Path p = Path.of(file).toAbsolutePath().normalize();
             if (p.startsWith(projectDir.toAbsolutePath().normalize())) {
                 throw new InvalidParameterException(parameter, "il file della chiave è dentro il progetto (" + p + ")",
@@ -113,7 +134,7 @@ public record PluginConfiguration(Severity threshold, String nodeUrl, String reg
 
     private static String validate(String parameter, String key) {
         String c = key.trim();
-        if (!c.matches("(0x)?[0-9a-fA-F]{64}")) {
+        if (!c.matches(KEY_FORMAT)) {
             // il messaggio non riporta il valore: potrebbe essere una chiave scritta male
             throw new InvalidParameterException(parameter, "la chiave non è nel formato esadecimale di 32 byte",
                     "controllare il contenuto del file o della variabile d'ambiente");
