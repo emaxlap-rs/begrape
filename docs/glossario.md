@@ -79,7 +79,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `DemoneTest` | `DaemonTest` | test | Proposta da confermare (non nella bozza di `#9`) |
 | `DipendenzaNonRegistrataException` | `DependencyNotRegisteredException` | eccezione | — |
 | `DocumentoSbom` | `SbomDocument` | record | — |
-| `Esito` | `Outcome` | record | Annidato in `ServizioRegistrazione` |
+| `Esito` | `Outcome` | record | Annidato in `ServizioRegistrazione` e in `FlussoVerifica` (`VerificationFlow`) |
 | `EsitoVerifica` | `IntegrityOutcome` | enum | Costanti: `CONFORME`→`COMPLIANT`, `NON_CONFORME`→`NOT_COMPLIANT`, `NON_VERIFICABILE`→`NOT_VERIFIABLE` |
 | `Fabbrica` | `AdapterFactory` | plugin | — |
 | `FlussoVerifica` | `VerificationFlow` | plugin | — |
@@ -92,6 +92,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `IdentificativoNonValidoException` | `InvalidIdentifierException` | eccezione | — |
 | `Impronta` | `Sha256` | sbom | — |
 | `INDIRIZZO_REGISTRO` | `REGISTRY_ADDRESS` | costante | In `BeGrape`; valore predefinito, letto anche dal demone |
+| `Interruzione` | `Interruption` | eccezione | Annidata in `FlussoVerifica` |
 | `LettoreReportGrype` | `GrypeOutputReader` | scanner | — |
 | `LettoreSbom` | `SbomReader` | sbom | — |
 | `LivelloB` | `LevelB` | esempio | — |
@@ -160,11 +161,13 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `attiva()` | `isActive()` | metodo | — |
 | `avvia()` | `start()` | metodo | Statico in `Principale` |
 | `avvisi()` | `warnings()` | builder | — |
+| `avviso()` | `warning()` | metodo | Di `Uscita` |
 | `azioneCorrettiva()` | `correctiveAction()` | metodo | — |
 | `blocco` | `block` | componente record | — |
 | `causa()` | `reason()` | metodo | Evita confusione con `Throwable.getCause()` |
 | `colpito` | `affected` | componente record | — |
 | `componente()` | `component()` | metodo | — |
+| `componenteOrigine` | `originComponent` | componente record | In `RigaReport` |
 | `componenti` | `components` | componente record | — |
 | `concedi()` | `grant()` | metodo | — |
 | `concediRuolo()` | `grantRole()` | metodo | — |
@@ -183,6 +186,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `errori` | `errors` | componente record | — |
 | `esegui()` | `run()` | metodo | — |
 | `esito` | `outcome` | componente record | — |
+| `fallita` | `failed` | componente record | In `Esito` di `FlussoVerifica` |
 | `giaPresenti` | `alreadyPresent` | componente record | — |
 | `gravita` | `severity` | componente record | — |
 | `gravitaEfficace` | `effectiveSeverity` | componente record | — |
@@ -198,12 +202,15 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `licenzaDi()` | `licenseOf()` | metodo | — |
 | `licenze` | `licenses` | componente record | — |
 | `lotti()` | `batches()` | metodo | — |
+| `nonAnalizzati` | `notScanned` | componente record | In `Esito` di `FlussoVerifica` |
+| `nonRegistrati` | `notRegistered` | componente record | In `Esito` di `FlussoVerifica` |
 | `normalizzaId()` | `normalizeId()` | metodo | — |
 | `numeroComponenti()` | `componentCount()` | metodo | — |
 | `nuoveSegnalazioni` | `newReports` | componente record | — |
 | `origine` | `origin` | componente record | — |
 | `percorso` | `path` | componente record | — |
 | `progetto` | `project` | componente record | — |
+| `progettoRegistrato` | `projectRegistered` | componente record | In `Esito` di `FlussoVerifica` |
 | `purlAllIndice()` | `purlAt()` | metodo | — |
 | `recupera()` | `retrieve()` | metodo | — |
 | `registra()` | `register()` | metodo | — |
@@ -216,10 +223,13 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `registroDisponibile()` | `isRegistryAvailable()` | metodo | Della facciata `BeGrape`, non del builder |
 | `revoca()` | `revoke()` | metodo | — |
 | `revocaRuolo()` | `revokeRole()` | metodo | — |
+| `riepilogo` | `summary` | componente record | In `Esito` di `FlussoVerifica` |
 | `riferimento` | `sbomRef` | componente record | — |
 | `riferimentoProgetto` | `projectRef` | componente record | In `Esito` |
+| `righe` | `lines` | componente record | In `Esito` di `FlussoVerifica` |
 | `riscansiona()` | `rescan()` | metodo | Della facciata `BeGrape`; il goal Maven omonimo è in §4 |
 | `ritira()` | `withdraw()` | metodo | — |
+| `ritirata` | `withdrawn` | componente record | In `Segnalazione` e `RigaReport` |
 | `scartati` | `discarded` | componente record | In `Esito` |
 | `segnala()` | `report()` | metodo | — |
 | `segnalataAttiva()` | `isActivelyReported()` | metodo | — |
@@ -229,6 +239,8 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `stato` | `status` | componente record | — |
 | `statoSicurezza()` | `securityStatus()` | metodo | — |
 | `suAlert()` | `onAlert()` | metodo | — |
+| `superaSoglia()` | `exceedsThreshold()` | metodo | Di `RigaReport` |
+| `testo()` | `text()` | metodo | Di `Gravita` e `RigaReport` |
 | `urlNodo()` | `nodeUrl()` | builder | — |
 | `verifica()` | `verify()` | metodo | — |
 | `verificaIntegrita()` | `verifyIntegrity()` | metodo | — |
