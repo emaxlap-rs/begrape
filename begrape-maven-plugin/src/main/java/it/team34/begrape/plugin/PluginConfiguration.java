@@ -1,5 +1,6 @@
 package it.team34.begrape.plugin;
 
+import it.team34.begrape.BeGrape;
 import it.team34.begrape.types.Severity;
 
 import java.io.IOException;
@@ -20,10 +21,7 @@ public record PluginConfiguration(Severity threshold, String nodeUrl, String reg
                                   boolean failIfRegistryUnreachable, String grypePath, String ipfsUrl,
                                   Duration timeout, Optional<String> registrantKey, Optional<String> reporterKey) {
 
-    /** Valori predefiniti (§7.2). */
-    public static final String DEFAULT_NODE_URL = "http://127.0.0.1:8545";
-    public static final String DEFAULT_REGISTRY_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
-    public static final String DEFAULT_IPFS_URL = "http://127.0.0.1:5001";
+    /** Valori predefiniti (§7.2) del solo plugin; nodo, registro e IPFS usano quelli di {@link BeGrape}. */
     public static final String DEFAULT_GRYPE_PATH = "grype";
     public static final int DEFAULT_TIMEOUT_SECONDS = 30;
     private static final String KEY_FORMAT = "(0x)?[0-9a-fA-F]{64}";
@@ -45,11 +43,11 @@ public record PluginConfiguration(Severity threshold, String nodeUrl, String reg
     public static PluginConfiguration resolve(Raw raw, Map<String, String> environment, Path projectDir) {
         return new PluginConfiguration(
                 threshold(raw.threshold()),
-                first(raw.nodeUrl(), environment.get("BEGRAPE_NODE_URL"), DEFAULT_NODE_URL),
-                address(first(raw.registryAddress(), environment.get("BEGRAPE_REGISTRY_ADDRESS"), DEFAULT_REGISTRY_ADDRESS)),
+                first(raw.nodeUrl(), environment.get("BEGRAPE_NODE_URL"), BeGrape.NODE_URL),
+                address(first(raw.registryAddress(), environment.get("BEGRAPE_REGISTRY_ADDRESS"), BeGrape.REGISTRY_ADDRESS)),
                 raw.failIfRegistryUnreachable() == null || raw.failIfRegistryUnreachable(),
                 first(raw.grypePath(), environment.get("BEGRAPE_GRYPE_PATH"), DEFAULT_GRYPE_PATH),
-                ipfsUrl(first(raw.ipfsUrl(), environment.get("BEGRAPE_IPFS_URL"), DEFAULT_IPFS_URL)),
+                ipfsUrl(first(raw.ipfsUrl(), environment.get("BEGRAPE_IPFS_URL"), BeGrape.IPFS_URL)),
                 timeout(raw.timeoutSeconds()),
                 key("begrape.registrantKeyFile", raw.registrantKeyFile(), environment.get("BEGRAPE_REGISTRANT_KEY"), projectDir),
                 key("begrape.reporterKeyFile", raw.reporterKeyFile(), environment.get("BEGRAPE_REPORTER_KEY"), projectDir));
