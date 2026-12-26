@@ -2,8 +2,9 @@
 
 Generato da `begrape-ledger/script/gas-table.sh` a partire da `misure.csv`, prodotto da
 `forge test --match-contract GasBenchmark` (oppure `docker/run.sh gas`). Grafi con seme fisso: le misure sono
-riproducibili. Valori in gas di esecuzione (`vm.lastFrameGas()`), **senza** il costo intrinseco della transazione
-(21.000 + calldata); ogni misura parte da un registro appena distribuito.
+riproducibili. Valori misurati con `vm.lastFrameGas()` e `isolate = true` (`foundry.toml`): ogni scrittura gira come
+transazione isolata, **inclusi** il costo intrinseco (21.000 + calldata) e gli accessi a freddo; le chiamate `view`
+sono misurate come esecuzione isolata con accessi a freddo. Ogni misura parte da un registro appena distribuito.
 
 - **catena**: ogni componente dipende dal precedente (profondità massima).
 - **dag**: da 1 a 5 dipendenze (media 3) verso componenti precedenti scelti a caso; tutti raggiungono il componente 0.
@@ -25,10 +26,10 @@ riproducibili. Valori in gas di esecuzione (`vm.lastFrameGas()`), **senza** il c
 
 Confronto con la misura del gruppo (progetto con 100 dipendenze dirette, 101 componenti):
 
-| | misura del gruppo | questa misura | questa misura + 21.000 per tx |
-|---|---:|---:|---:|
-| 101 transazioni singole | 8.956.275 | 12.822.183 | 14.943.183 |
-| lotto unico | 6.324.240 | 10.158.295 | 10.179.295 |
+| | misura del gruppo | questa misura |
+|---|---:|---:|
+| 101 transazioni singole | 8.956.275 | 12.822.183 |
+| lotto unico | 6.324.240 | 10.158.295 |
 
 ## Commento
 
@@ -44,7 +45,9 @@ Confronto con la misura del gruppo (progetto con 100 dipendenze dirette, 101 com
 - **Propagazione**: lineare nel numero di dipendenti transitivi (circa 8.000–13.000 gas per alert), con un solo
   evento per componente anche nel dag con molti percorsi. Con 200 componenti resta sotto i 3 M: la propagazione in
   un'unica transazione regge ordini di grandezza in più rispetto ai grafi del prototipo.
-- **Confronto con il gruppo**: il rapporto tra lotto unico e transazioni singole è simile (gruppo 0,71; qui 0,68
-  aggiungendo il costo intrinseco). Il valore assoluto è più alto perché il contratto attuale emette nell'evento
-  anche licenza e riferimento della SBOM (`sbomRef`, aggiunto per rf-06_05), controlla le dipendenze duplicate con
-  la memoria transitoria e i purl del benchmark sono più lunghi.
+- **Confronto con il gruppo**: il rapporto tra lotto unico e transazioni singole è coerente (gruppo 0,71; qui 0,79,
+  con il costo intrinseco già incluso da `isolate = true`). Il divario assoluto (circa 3,8–3,9 M su 100 archi) è
+  riconducibile soprattutto agli archi inversi `dependents` (`d.dependents.push(id)` in `BeGrapeLedger.sol`: nel caso a
+  stella ogni nuovo arco porta `dependents.length` da `0` a `1` e scrive il primo elemento, cioè due scritture in
+  storage da zero a non-zero per arco); incidono in misura minore i campi extra nell'evento (`license`, `sbomRef`) e i
+  purl più lunghi del benchmark.

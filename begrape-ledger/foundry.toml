@@ -6,4 +6,5 @@ solc = "0.8.28"
 evm_version = "cancun"
 fs_permissions = [{ access = "read-write", path = "../docs/gas" }]
 optimizer = false
+isolate = true
 

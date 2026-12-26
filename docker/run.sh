@@ -76,7 +76,7 @@ case "${1:-}" in
         dev "grype db update && grype db status"
         ;;
     test)
-        dev "cd begrape-ledger && forge build && forge test && cd .. && mvn -B clean verify"
+        dev "cd begrape-ledger && forge build && forge test --no-match-contract GasBenchmark && cd .. && mvn -B clean verify"
         ;;
     it)
         services
