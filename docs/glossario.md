@@ -91,6 +91,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `Gravita` | `Severity` | enum | Costanti `UNKNOWN`…`CRITICAL` invariate |
 | `IdentificativoNonValidoException` | `InvalidIdentifierException` | eccezione | — |
 | `Impronta` | `Sha256` | sbom | — |
+| `INDIRIZZO_REGISTRO` | `REGISTRY_ADDRESS` | costante | In `BeGrape`; valore predefinito, letto anche dal demone |
 | `LettoreReportGrype` | `GrypeOutputReader` | scanner | — |
 | `LettoreSbom` | `SbomReader` | sbom | — |
 | `LivelloB` | `LevelB` | esempio | — |
@@ -138,6 +139,8 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `StatoSicurezza` | `SecurityStatus` | record | Tipo annidato `Stato` {`NON_REGISTRATO`, `INTEGRO`, `COLPITO`, `VULNERABILE`} → `Status` {`NOT_REGISTERED`, `CLEAN`, `AFFECTED`, `VULNERABLE`}; record `Voce` → `Entry` |
 | `StrumentoBeGrape` | `BeGrapeCli` | cli | — |
 | `StrumentoBeGrapeTest` | `BeGrapeCliTest` | test | Segue `StrumentoBeGrape` |
+| `URL_IPFS` | `IPFS_URL` | costante | In `BeGrape`; valore predefinito |
+| `URL_NODO` | `NODE_URL` | costante | In `BeGrape`; valore predefinito, letto anche dal demone |
 | `Uscita` | `Output` | plugin | — |
 | `VerificaMojo` | `VerifyMojo` | plugin | — |
 | `VerificaMojoTest` | `VerifyMojoTest` | test | Segue `VerificaMojo` |
@@ -153,6 +156,7 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `analizza()` | `scan()` | metodo | — |
 | `archivia()` | `store()` | metodo | — |
 | `archivio()` | `archive()` | builder | — |
+| `archivioDa()` | `archiveFrom()` | metodo | Statico in `BeGrape` |
 | `attiva()` | `isActive()` | metodo | — |
 | `avvia()` | `start()` | metodo | Statico in `Principale` |
 | `avvisi()` | `warnings()` | builder | — |
@@ -208,11 +212,13 @@ Tutti i 98 file `.java` presenti in `origin/claude-dev` @ `76420af` sono coperti
 | `registraSbom()` | `registerSbom()` | metodo | — |
 | `registrati` | `registered` | componente record | In `Esito` |
 | `registrato()` | `isRegistered()` | metodo | — |
-| `registroDisponibile()` | `isRegistryAvailable()` | builder | — |
+| `registro()` | `registry()` | builder | — |
+| `registroDisponibile()` | `isRegistryAvailable()` | metodo | Della facciata `BeGrape`, non del builder |
 | `revoca()` | `revoke()` | metodo | — |
 | `revocaRuolo()` | `revokeRole()` | metodo | — |
 | `riferimento` | `sbomRef` | componente record | — |
 | `riferimentoProgetto` | `projectRef` | componente record | In `Esito` |
+| `riscansiona()` | `rescan()` | metodo | Della facciata `BeGrape`; il goal Maven omonimo è in §4 |
 | `ritira()` | `withdraw()` | metodo | — |
 | `scartati` | `discarded` | componente record | In `Esito` |
 | `segnala()` | `report()` | metodo | — |
