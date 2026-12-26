@@ -112,7 +112,7 @@ public record PluginConfiguration(Severity threshold, String nodeUrl, String reg
                         "scrivere la chiave in un file fuori dal progetto e indicarne il percorso, o usare la variabile d'ambiente");
             }
             Path p = Path.of(file).toAbsolutePath().normalize();
-            if (p.startsWith(projectDir.toAbsolutePath().normalize())) {
+            if (projectDir != null && p.startsWith(projectDir.toAbsolutePath().normalize())) {
                 throw new InvalidParameterException(parameter, "il file della chiave è dentro il progetto (" + p + ")",
                         "spostarlo fuori dalla cartella del progetto o usare la variabile d'ambiente: le chiavi non devono finire nel repository");
             }
