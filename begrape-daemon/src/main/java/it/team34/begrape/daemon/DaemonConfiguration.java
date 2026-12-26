@@ -1,5 +1,6 @@
 package it.team34.begrape.daemon;
 
+import it.team34.begrape.BeGrape;
 import it.team34.begrape.errors.BeGrapeException;
 
 import java.io.IOException;
@@ -30,11 +31,6 @@ public record DaemonConfiguration(String nodeUrl, String registryAddress, Set<St
                                   Optional<URI> webhookUrl, Duration webhookTimeout, Optional<Path> logFile,
                                   Duration timeout) {
 
-    /** Anvil locale; deve restare uguale al predefinito della facciata BeGrape. */
-    static final String DEFAULT_NODE_URL = "http://127.0.0.1:8545";
-    /** Indirizzo del primo deploy su un Anvil appena avviato; deve restare uguale al predefinito della facciata BeGrape. */
-    static final String DEFAULT_REGISTRY_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
-
     private static final Set<String> SUSPICIOUS = Set.of("chiave", "key", "privat", "secret", "segreto", "password", "mnemonic");
 
     public static DaemonConfiguration read(Path file, Map<String, String> environment) {
@@ -59,14 +55,14 @@ public record DaemonConfiguration(String nodeUrl, String registryAddress, Set<St
         if (purls.isEmpty()) {
             throw new BeGrapeException("purl.watched è vuoto", "indicare i purl da osservare separati da virgola");
         }
-        String registryAddress = setting(p, "registryAddress", environment, "BEGRAPE_REGISTRY_ADDRESS", DEFAULT_REGISTRY_ADDRESS);
+        String registryAddress = setting(p, "registryAddress", environment, "BEGRAPE_REGISTRY_ADDRESS", BeGrape.REGISTRY_ADDRESS);
         if (!registryAddress.matches("0x[0-9a-fA-F]{40}")) {
             // Il nodo rifiuterebbe il filtro degli eventi solo dopo l'avvio e il demone resterebbe acceso senza ricevere nulla.
             throw new BeGrapeException("L'indirizzo del registro \"" + registryAddress + "\" non è valido",
                     "indicare in registryAddress 0x seguito da 40 cifre esadecimali");
         }
         return new DaemonConfiguration(
-                setting(p, "nodeUrl", environment, "BEGRAPE_NODE_URL", DEFAULT_NODE_URL), registryAddress,
+                setting(p, "nodeUrl", environment, "BEGRAPE_NODE_URL", BeGrape.NODE_URL), registryAddress,
                 Collections.unmodifiableSet(purls), channel, webhookUrl, seconds(p, "webhook.timeoutSeconds", 5),
                 value(p, "log.file").map(Path::of), seconds(p, "timeoutSeconds", 30));
     }

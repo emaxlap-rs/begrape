@@ -30,7 +30,7 @@ with_services=(-e BEGRAPE_NODE_URL=http://anvil:8545 -e BEGRAPE_IPFS_URL=http://
 deploy='cd begrape-ledger && forge script script/Deploy.s.sol --rpc-url "$BEGRAPE_NODE_URL" --broadcast \
     --private-key "$(cast wallet private-key "'"$MNEMONIC"'" 0)" | grep BeGrapeLedger: && rm -rf broadcast && cd ..'
 
-# predefinito di DaemonConfiguration: primo deploy dell'account 0 su un Anvil appena avviato
+# predefinito di BeGrape: primo deploy dell'account 0 su un Anvil appena avviato
 REGISTRY_ADDRESS="${BEGRAPE_REGISTRY_ADDRESS:-0x5FbDB2315678afecb367f032d93F642f64180aa3}"
 
 # avvia Anvil senza ricrearlo, per non perdere la catena in uso, ed esegue il deploy solo se il registro manca
