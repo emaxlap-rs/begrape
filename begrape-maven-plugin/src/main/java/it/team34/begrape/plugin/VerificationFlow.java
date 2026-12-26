@@ -1,24 +1,31 @@
 package it.team34.begrape.plugin;
 
+import it.team34.begrape.errors.ArchiveUnreachableException;
 import it.team34.begrape.errors.BeGrapeException;
 import it.team34.begrape.errors.RegistryUnreachableException;
 import it.team34.begrape.interfaces.RegistryClient;
 import it.team34.begrape.interfaces.Scanner;
 import it.team34.begrape.service.QueryService;
+import it.team34.begrape.service.RegistrationService;
+import it.team34.begrape.service.ReportingService;
 import it.team34.begrape.types.FindingSource;
+import it.team34.begrape.types.Purl;
 import it.team34.begrape.types.SbomDocument;
 import it.team34.begrape.types.SecurityStatus;
 import it.team34.begrape.types.Vulnerability;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Flusso del goal {@code verify} (§7.3), indipendente da Maven: il Mojo costruisce SBOM e configurazione
- * (passi 1–3) e delega qui.
+ * (passi 1–3) e delega qui. Gli errori di registrazione e segnalazione diventano avvisi e non interrompono il
+ * flusso; fa eccezione l'archivio irraggiungibile, che segue {@code begrape.failIfRegistryUnreachable} (rnf-06).
  */
 public class VerificationFlow {
 
@@ -37,14 +44,14 @@ public class VerificationFlow {
                           List<String> notRegistered, boolean projectRegistered) {
     }
 
-    /** Errore che interrompe la build prima della decisione (registro irraggiungibile con fail attivo). */
+    /** Errore che interrompe la build: registro o archivio irraggiungibile con fail attivo. */
     public static class Interruption extends BeGrapeException {
         public Interruption(BeGrapeException cause) {
             super(cause.reason(), cause.correctiveAction(), cause);
         }
     }
 
-    /** {@code sbomFile} è il contenuto del file della SBOM: serve solo alla registrazione del progetto (passo 10, #37). */
+    /** {@code sbomFile} è il contenuto del file della SBOM: serve solo alla registrazione del progetto (passo 10). */
     public Outcome run(SbomDocument sbom, byte[] sbomFile) {
         List<String> purls = sbom.purl();
 
@@ -101,8 +108,31 @@ public class VerificationFlow {
         List<ReportLine> exceeding = lines.stream().filter(l -> l.exceedsThreshold(config.threshold())).toList();
         boolean fails = !exceeding.isEmpty();
 
-        // 8–10. registrazioni e segnalazioni (#37): vanno qui, perché in parte servono anche se la build fallirà
+        // 8. dipendenze (anche se la build fallirà: servono alle segnalazioni, rf-06_12)
+        Optional<RegistryClient> registrant = registryAvailable
+                ? config.registrantKey().map(k -> factory.registry(Optional.of(k))) : Optional.empty();
+        registrant.ifPresent(r -> attempt("Registrazione delle dipendenze", () -> {
+            var outcome = registrationService(r).registerSbom(sbom, Optional.empty());
+            output.info("BeGrape: dipendenze registrate " + outcome.registered() + ", già presenti " + outcome.alreadyPresent());
+        }));
+
+        // 9. segnalazioni delle vulnerabilità trovate da Grype (rf-08_08)
+        if (registryAvailable && config.reporterKey().isPresent()) {
+            report(reader, factory.registry(config.reporterKey()), found);
+        }
+
+        // 10. progetto: solo se la build non fallisce e la versione non è SNAPSHOT (rf-06_12)
         boolean projectRegistered = false;
+        Optional<String> project = sbom.project();
+        if (!fails && registrant.isPresent() && project.isPresent()) {
+            if (Purl.isSnapshot(project.get())) {
+                output.info("BeGrape: " + project.get() + " è una SNAPSHOT e non viene registrato");
+            } else {
+                projectRegistered = registerProject(registrant.get(), sbom, sbomFile);
+            }
+        } else if (fails && registrant.isPresent()) {
+            output.info("BeGrape: la build fallisce, il progetto non viene registrato (rf-06_12)");
+        }
 
         String summary = fails
                 ? exceeding.size() + " vulnerabilità con gravità ≥ " + config.threshold().text() + ": " + exceeding.stream()
@@ -110,6 +140,55 @@ public class VerificationFlow {
                 + ". Azione: aggiornare i componenti indicati nel report o, se accettato, alzare begrape.threshold"
                 : "nessuna vulnerabilità con gravità ≥ " + config.threshold().text();
         return new Outcome(fails, summary, lines, notScanned, notRegistered, projectRegistered);
+    }
+
+    private RegistrationService registrationService(RegistryClient registrant) {
+        return new RegistrationService(registrant, factory.archive(), output::warning);
+    }
+
+    private boolean registerProject(RegistryClient registrant, SbomDocument sbom, byte[] sbomFile) {
+        try {
+            var outcome = registrationService(registrant).registerSbom(sbom, Optional.of(sbomFile));
+            output.info("BeGrape: progetto " + sbom.project().orElseThrow()
+                    + (outcome.registered() > 0 ? " registrato con SBOM " + outcome.projectRef().orElse("")
+                    : " già presente nel registro (hash non modificabile, rf-11_03)"));
+            return outcome.registered() > 0;
+        } catch (BeGrapeException e) {
+            if (e instanceof ArchiveUnreachableException && config.failIfRegistryUnreachable()) {
+                throw new Interruption(e);
+            }
+            output.warning("Registrazione del progetto non riuscita: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** Segnala le vulnerabilità non ancora attive dei componenti registrati; ogni errore riguarda solo la sua segnalazione. */
+    private void report(RegistryClient reader, RegistryClient reporter, List<Vulnerability> found) {
+        var service = new ReportingService(reporter);
+        Set<String> reported = new LinkedHashSet<>();
+        for (Vulnerability v : found) {
+            if (!v.severity().isReportable() || Purl.isSnapshot(v.purl()) || !Purl.isValid(v.purl())) {
+                continue;
+            }
+            attempt("Segnalazione di " + v.id() + " su " + v.purl(), () -> {
+                if (reader.component(Purl.canonicalize(v.purl())).isPresent() && !service.isActivelyReported(v.purl(), v.id())) {
+                    service.report(v.purl(), v.id(), v.severity());
+                    reported.add(v.id() + " su " + v.purl());
+                }
+            });
+        }
+        if (!reported.isEmpty()) {
+            output.info("BeGrape: segnalate al registro " + reported.size() + " vulnerabilità");
+        }
+    }
+
+    /** Esegue l'operazione; un errore diventa un avviso e il flusso prosegue (rf-05_03). */
+    private void attempt(String operation, Runnable action) {
+        try {
+            action.run();
+        } catch (BeGrapeException e) {
+            output.warning(operation + " non riuscita: " + e.getMessage());
+        }
     }
 
     private void writeReport(String header, List<ReportLine> lines, List<String> notScanned,
