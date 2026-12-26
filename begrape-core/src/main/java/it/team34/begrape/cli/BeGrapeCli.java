@@ -6,6 +6,7 @@ import it.team34.begrape.errors.InvalidIdentifierException;
 import it.team34.begrape.errors.InvalidPurlException;
 import it.team34.begrape.interfaces.SbomArchive;
 import it.team34.begrape.service.ReportingService;
+import it.team34.begrape.types.IntegrityOutcome;
 import it.team34.begrape.types.IntegrityResult;
 import it.team34.begrape.types.Purl;
 import it.team34.begrape.types.SecurityStatus;
@@ -211,7 +212,7 @@ public final class BeGrapeCli {
             case "status" -> printStatus(beGrape.securityStatus(purl), out);
             case "verify" -> {
                 IntegrityResult result = beGrape.verifyIntegrity(purl);
-                print(out, result.outcome() + " " + hideUrlCredentials(result.reason(), env));
+                print(out, text(result.outcome()) + " " + hideUrlCredentials(result.reason(), env));
             }
             case "report" -> {
                 beGrape.report(purl, request.id(), request.severity());
@@ -224,8 +225,27 @@ public final class BeGrapeCli {
         }
     }
 
+    // l'output è per l'utente e resta in italiano (glossario): non si stampa il nome dell'enum
+
+    private static String text(SecurityStatus.Status status) {
+        return switch (status) {
+            case NOT_REGISTERED -> "NON_REGISTRATO";
+            case CLEAN -> "INTEGRO";
+            case AFFECTED -> "COLPITO";
+            case VULNERABLE -> "VULNERABILE";
+        };
+    }
+
+    private static String text(IntegrityOutcome outcome) {
+        return switch (outcome) {
+            case COMPLIANT -> "CONFORME";
+            case NOT_COMPLIANT -> "NON_CONFORME";
+            case NOT_VERIFIABLE -> "NON_VERIFICABILE";
+        };
+    }
+
     private static void printStatus(SecurityStatus status, PrintStream out) {
-        print(out, status.status() + status.effectiveSeverity().map(s -> " " + s.text()).orElse(""));
+        print(out, text(status.status()) + status.effectiveSeverity().map(s -> " " + s.text()).orElse(""));
         for (SecurityStatus.Entry entry : status.entries()) {
             print(out, "  " + entry.report().vulnerabilityId() + " " + entry.report().severity().text()
                     + (entry.path().size() == 1 ? " diretta" : " ereditata") + " da " + entry.origin()

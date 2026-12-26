@@ -135,18 +135,18 @@ class BeGrapeCliTest {
     @Test
     @DisplayName("status: componente integro e componente non registrato")
     void statusWithoutReports() {
-        assertOutput(run("status", A), "CLEAN");
-        assertOutput(run("status", "pkg:maven/x/assente@1"), "NOT_REGISTERED");
+        assertOutput(run("status", A), "INTEGRO");
+        assertOutput(run("status", "pkg:maven/x/assente@1"), "NON_REGISTRATO");
     }
 
     @Test
     @DisplayName("status: segnalazioni dirette ed ereditate con gravità efficace, origine e percorso")
     void statusDirectAndInherited() {
         registry.report(D, "CVE-1", Severity.CRITICAL);
-        assertOutput(run("status", A), "AFFECTED critical",
+        assertOutput(run("status", A), "COLPITO critical",
                 "  CVE-1 critical ereditata da " + D + " percorso: " + A + " → " + B + " → " + D);
         registry.report(A, "CVE-2", Severity.LOW);
-        assertOutput(run("status", A), "VULNERABLE critical",
+        assertOutput(run("status", A), "VULNERABILE critical",
                 "  CVE-1 critical ereditata da " + D + " percorso: " + A + " → " + B + " → " + D,
                 "  CVE-2 low diretta da " + A + " percorso: " + A);
     }
@@ -156,13 +156,13 @@ class BeGrapeCliTest {
     void statusWithdrawn() {
         registry.report(D, "CVE-1", Severity.CRITICAL);
         registry.withdraw(D, "CVE-1");
-        assertOutput(run("status", D), "CLEAN", "  CVE-1 critical diretta da " + D + " percorso: " + D + " (ritirata)");
+        assertOutput(run("status", D), "INTEGRO", "  CVE-1 critical diretta da " + D + " percorso: " + D + " (ritirata)");
     }
 
     @Test
     @DisplayName("status: i caratteri di controllo letti dal registro non creano righe né sequenze per il terminale")
     void statusSanitizesRegistryData() {
-        registry.report(D, "X\nCLEAN\u001b[2J", Severity.HIGH);
+        registry.report(D, "X\nINTEGRO\u001b[2J", Severity.HIGH);
         assertThat(run("status", D)).isZero();
         assertThat(stdout().lines()).hasSize(2);
         assertThat(stdout()).doesNotContain("\u001b");
@@ -184,14 +184,14 @@ class BeGrapeCliTest {
     void verifyOutcomes() {
         String ref = archive.store(SBOM);
         String purl = registerWithSbom("pkg:maven/x/s@1", Sha256.sha256(SBOM), ref);
-        assertOutput(run("verify", purl), "COMPLIANT hash coincidente");
+        assertOutput(run("verify", purl), "CONFORME hash coincidente");
         archive.tamper(ref);
-        assertOutput(run("verify", purl), "NOT_COMPLIANT la SBOM archiviata è stata alterata");
+        assertOutput(run("verify", purl), "NON_CONFORME la SBOM archiviata è stata alterata");
         archive.makeUnreachable();
         assertThat(run("verify", purl)).isZero();
-        assertThat(stdout()).startsWith("NOT_VERIFIABLE SBOM non recuperabile: ").hasLineCount(1);
-        assertOutput(run("verify", A), "NOT_VERIFIABLE componente registrato senza SBOM propria");
-        assertOutput(run("verify", "pkg:maven/x/assente@1"), "NOT_VERIFIABLE componente non registrato");
+        assertThat(stdout()).startsWith("NON_VERIFICABILE SBOM non recuperabile: ").hasLineCount(1);
+        assertOutput(run("verify", A), "NON_VERIFICABILE componente registrato senza SBOM propria");
+        assertOutput(run("verify", "pkg:maven/x/assente@1"), "NON_VERIFICABILE componente non registrato");
     }
 
     @Test
@@ -202,7 +202,7 @@ class BeGrapeCliTest {
         var status = new AtomicInteger(200);
         HttpServer kubo = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         kubo.createContext("/api/v0/cat", e -> {
-            byte[] body = status.get() == 200 ? SBOM : "errore\nCOMPLIANT".getBytes(StandardCharsets.UTF_8);
+            byte[] body = status.get() == 200 ? SBOM : "errore\nCONFORME".getBytes(StandardCharsets.UTF_8);
             e.sendResponseHeaders(status.get(), body.length);
             e.getResponseBody().write(body);
             e.close();
@@ -210,15 +210,15 @@ class BeGrapeCliTest {
         kubo.start();
         try {
             env.put("BEGRAPE_IPFS_URL", "http://127.0.0.1:" + kubo.getAddress().getPort());
-            assertOutput(runWith(b -> b.registry(registry).build(), "verify", purl), "COMPLIANT hash coincidente");
+            assertOutput(runWith(b -> b.registry(registry).build(), "verify", purl), "CONFORME hash coincidente");
             status.set(500);
             assertThat(runWith(b -> b.registry(registry).build(), "verify", purl)).isZero();
-            assertThat(stdout()).startsWith("NOT_VERIFIABLE ").contains("HTTP 500").hasLineCount(1);
+            assertThat(stdout()).startsWith("NON_VERIFICABILE ").contains("HTTP 500").hasLineCount(1);
         } finally {
             kubo.stop(0);
         }
         assertThat(runWith(b -> b.registry(registry).build(), "verify", purl)).isZero();
-        assertThat(stdout()).startsWith("NOT_VERIFIABLE ").contains("non risponde");
+        assertThat(stdout()).startsWith("NON_VERIFICABILE ").contains("non risponde");
     }
 
     @Test
@@ -228,11 +228,11 @@ class BeGrapeCliTest {
         String ref = new FileSystemArchive(dir).store(SBOM);
         String purl = registerWithSbom("pkg:maven/x/s@1", Sha256.sha256(SBOM), ref);
         env.put("BEGRAPE_IPFS_URL", dir.toUri().toString());
-        assertOutput(runWith(b -> b.registry(registry).build(), "verify", purl), "COMPLIANT hash coincidente");
+        assertOutput(runWith(b -> b.registry(registry).build(), "verify", purl), "CONFORME hash coincidente");
         // il riferimento lo sceglie chi registra: senza consenso esplicito non fa aprire file di questo computer
         env.remove("BEGRAPE_IPFS_URL");
         assertThat(runWith(b -> b.registry(registry).build(), "verify", purl)).isZero();
-        assertThat(stdout()).startsWith("NOT_VERIFIABLE ").contains("non è un indirizzo IPFS");
+        assertThat(stdout()).startsWith("NON_VERIFICABILE ").contains("non è un indirizzo IPFS");
     }
 
     // --- report e withdraw ---
@@ -378,7 +378,7 @@ class BeGrapeCliTest {
         env.put("BEGRAPE_IPFS_URL", url);
         String purl = registerWithSbom("pkg:maven/x/s@1", Sha256.sha256(SBOM), "ipfs://" + CID);
         assertThat(runWith(b -> b.registry(registry).build(), "verify", purl)).isZero();
-        assertThat(stdout()).startsWith("NOT_VERIFIABLE ").contains(origin).doesNotContain("segreta").doesNotContain("utente");
+        assertThat(stdout()).startsWith("NON_VERIFICABILE ").contains(origin).doesNotContain("segreta").doesNotContain("utente");
     }
 
     @Test
@@ -399,7 +399,7 @@ class BeGrapeCliTest {
         }
         env.remove("BEGRAPE_NODE_URL");
         // l'archivio serve solo a verify: gli altri comandi non ne controllano la configurazione
-        assertOutput(run("status", A), "CLEAN");
+        assertOutput(run("status", A), "INTEGRO");
     }
 
     @Test
@@ -410,7 +410,7 @@ class BeGrapeCliTest {
         assertOutput(runWith(b -> {
             b.build().close();
             return b.registry(registry).build();
-        }, "verify", A), "NOT_VERIFIABLE componente registrato senza SBOM propria");
+        }, "verify", A), "NON_VERIFICABILE componente registrato senza SBOM propria");
     }
 
     @Test
@@ -497,8 +497,8 @@ class BeGrapeCliTest {
             }
             env.putAll(Map.of("BEGRAPE_NODE_URL", node.url(), "BEGRAPE_REGISTRY_ADDRESS", address,
                     "BEGRAPE_IPFS_URL", dir.toUri().toString()));
-            assertOutput(runReal("status", A), "CLEAN");
-            assertOutput(runReal("status", B), "NOT_REGISTERED");
+            assertOutput(runReal("status", A), "INTEGRO");
+            assertOutput(runReal("status", B), "NON_REGISTRATO");
 
             env.put("BEGRAPE_REPORTER_KEY", key(AnvilNode.account(3)));
             assertError(runReal("report", D, "CVE-1", "high"), 1, "REPORTER_ROLE");
@@ -508,24 +508,24 @@ class BeGrapeCliTest {
             assertOutput(runReal("report", D, "ghsa-ABCD", "high"), "SEGNALATA GHSA-abcd su " + D);
             assertError(runReal("report", D, "GHSA-abcd", "high"), 1, "già segnalata");
             env.remove("BEGRAPE_REPORTER_KEY");
-            assertOutput(runReal("status", A), "AFFECTED high",
+            assertOutput(runReal("status", A), "COLPITO high",
                     "  GHSA-abcd high ereditata da " + D + " percorso: " + A + " → " + D);
 
             env.put("BEGRAPE_REPORTER_KEY", KEY);
             assertOutput(runReal("withdraw", D, "GHSA-ABCD"), "RITIRATA GHSA-abcd su " + D);
             assertError(runReal("withdraw", D, "GHSA-ABCD"), 1, "non ha una segnalazione attiva");
             env.remove("BEGRAPE_REPORTER_KEY");
-            assertOutput(runReal("status", D), "CLEAN", "  GHSA-abcd high diretta da " + D + " percorso: " + D + " (ritirata)");
+            assertOutput(runReal("status", D), "INTEGRO", "  GHSA-abcd high diretta da " + D + " percorso: " + D + " (ritirata)");
 
-            assertOutput(runReal("verify", A), "COMPLIANT hash coincidente");
+            assertOutput(runReal("verify", A), "CONFORME hash coincidente");
             Path file = Path.of(URI.create(sbomRef));
             byte[] content = Files.readAllBytes(file);
             content[0] ^= 1;
             Files.write(file, content);
-            assertOutput(runReal("verify", A), "NOT_COMPLIANT la SBOM archiviata è stata alterata");
+            assertOutput(runReal("verify", A), "NON_CONFORME la SBOM archiviata è stata alterata");
             Files.delete(file);
             assertThat(runReal("verify", A)).isZero();
-            assertThat(stdout()).startsWith("NOT_VERIFIABLE SBOM non recuperabile: ");
+            assertThat(stdout()).startsWith("NON_VERIFICABILE SBOM non recuperabile: ");
         }
     }
 }
