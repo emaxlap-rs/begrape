@@ -1,11 +1,11 @@
 package it.team34.begrape.plugin;
 
-import it.team34.begrape.types.SbomDocument;
 import it.team34.begrape.errors.BeGrapeException;
 import it.team34.begrape.sbom.SbomReader;
 import it.team34.begrape.sbom.SbomWriter;
+import it.team34.begrape.types.SbomDocument;
+import org.apache.maven.RepositoryUtils;
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.artifact.resolver.filter.ScopeArtifactFilter;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.model.License;
 import org.apache.maven.plugin.AbstractMojo;
@@ -21,15 +21,21 @@ import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.ProjectBuilder;
 import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingRequest;
-import org.apache.maven.shared.dependency.graph.DependencyGraphBuilder;
-import org.apache.maven.shared.dependency.graph.DependencyGraphBuilderException;
-import org.apache.maven.shared.dependency.graph.DependencyNode;
+import org.eclipse.aether.DefaultRepositorySystemSession;
+import org.eclipse.aether.RepositorySystem;
+import org.eclipse.aether.collection.CollectRequest;
+import org.eclipse.aether.collection.DependencyCollectionException;
+import org.eclipse.aether.graph.Dependency;
+import org.eclipse.aether.graph.DependencyNode;
+import org.eclipse.aether.util.graph.transformer.ConflictResolver;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -66,7 +72,7 @@ public class VerifyMojo extends AbstractMojo {
     String reporterKeyFile;
 
     @Component
-    DependencyGraphBuilder dependencyGraphBuilder;
+    RepositorySystem repositorySystem;
 
     @Component
     ProjectBuilder projectBuilder;
@@ -100,17 +106,7 @@ public class VerifyMojo extends AbstractMojo {
         }
         VerificationFlow.Outcome outcome;
         try {
-            outcome = new VerificationFlow(config, AdapterFactory.real(config), new Output() {
-                @Override
-                public void info(String message) {
-                    getLog().info(message);
-                }
-
-                @Override
-                public void warning(String message) {
-                    getLog().warn(message);
-                }
-            }).run(sbom, bom);
+            outcome = runFlow(config, sbom, bom);
         } catch (VerificationFlow.Interruption e) {
             throw new MojoFailureException("BeGrape: " + e.getMessage(), e);
         } catch (BeGrapeException e) {
@@ -122,38 +118,82 @@ public class VerifyMojo extends AbstractMojo {
         getLog().info("BeGrape: " + outcome.summary());
     }
 
+    VerificationFlow.Outcome runFlow(PluginConfiguration config, SbomDocument sbom, byte[] bom) {
+        return new VerificationFlow(config, AdapterFactory.real(config), new Output() {
+            @Override
+            public void info(String message) {
+                getLog().info(message);
+            }
+
+            @Override
+            public void warning(String message) {
+                getLog().warn(message);
+            }
+        }).run(sbom, bom);
+    }
+
     private DependencyNode resolvedGraph() throws MojoExecutionException {
-        ProjectBuildingRequest request = new DefaultProjectBuildingRequest(session.getProjectBuildingRequest());
-        request.setProject(project);
+        DefaultRepositorySystemSession repoSession = new DefaultRepositorySystemSession(session.getRepositorySession());
+        // mantiene i nodi duplicati con conflict.winner così da non perdere gli archi diretti (rf-01_04)
+        repoSession.setConfigProperty(ConflictResolver.CONFIG_PROP_VERBOSE, Boolean.TRUE);
+        CollectRequest request = new CollectRequest();
+        request.setRootArtifact(RepositoryUtils.toArtifact(project.getArtifact()));
+        request.setRepositories(Objects.requireNonNullElse(project.getRemoteProjectRepositories(), List.of()));
+        List<Dependency> dependencies = new ArrayList<>();
+        for (org.apache.maven.model.Dependency d : project.getDependencies()) {
+            dependencies.add(RepositoryUtils.toDependency(d, repoSession.getArtifactTypeRegistry()));
+        }
+        request.setDependencies(dependencies);
+        if (project.getDependencyManagement() != null) {
+            List<Dependency> managed = new ArrayList<>();
+            for (org.apache.maven.model.Dependency d : project.getDependencyManagement().getDependencies()) {
+                managed.add(RepositoryUtils.toDependency(d, repoSession.getArtifactTypeRegistry()));
+            }
+            request.setManagedDependencies(managed);
+        }
         try {
-            // grafo risolto (quello che Maven usa davvero), scope compile + runtime
-            return dependencyGraphBuilder.buildDependencyGraph(request, new ScopeArtifactFilter(Artifact.SCOPE_RUNTIME));
-        } catch (DependencyGraphBuilderException e) {
+            return repositorySystem.collectDependencies(repoSession, request).getRoot();
+        } catch (DependencyCollectionException e) {
             throw new MojoExecutionException("Impossibile risolvere il grafo delle dipendenze: " + e.getMessage()
                     + ". Azione: eseguire mvn dependency:tree per individuare la dipendenza mancante", e);
         }
     }
 
     /** Licenza dal POM dell'artefatto (con cache); NOASSERTION se assente o non leggibile. */
-    String license(Artifact artifact) {
-        if (artifact == project.getArtifact()) {
+    String license(org.eclipse.aether.artifact.Artifact artifact) {
+        Artifact projectArtifact = project.getArtifact();
+        String type = SbomGenerator.artifactType(artifact);
+        if (projectArtifact != null
+                && artifact.getGroupId().equals(projectArtifact.getGroupId())
+                && artifact.getArtifactId().equals(projectArtifact.getArtifactId())
+                && artifact.getBaseVersion().equals(projectArtifact.getBaseVersion())
+                && Objects.equals(nullToEmpty(artifact.getClassifier()), nullToEmpty(projectArtifact.getClassifier()))
+                && type.equals(projectArtifact.getType() == null || projectArtifact.getType().isEmpty()
+                ? "jar" : projectArtifact.getType())) {
             return licenseName(project.getLicenses());
         }
-        return licenses.computeIfAbsent(artifact.getGroupId() + ":" + artifact.getArtifactId() + ":" + artifact.getVersion(), k -> {
+        return licenses.computeIfAbsent(artifact.getGroupId() + ":" + artifact.getArtifactId() + ":"
+                + artifact.getBaseVersion(), k -> {
             try {
                 ProjectBuildingRequest r = new DefaultProjectBuildingRequest(session.getProjectBuildingRequest());
                 r.setProcessPlugins(false);
                 r.setResolveDependencies(false);
                 r.setValidationLevel(org.apache.maven.model.building.ModelBuildingRequest.VALIDATION_LEVEL_MINIMAL);
-                return licenseName(projectBuilder.build(artifact, true, r).getProject().getLicenses());
+                return licenseName(projectBuilder.build(RepositoryUtils.toArtifact(artifact), true, r)
+                        .getProject().getLicenses());
             } catch (ProjectBuildingException | RuntimeException e) {
                 return "NOASSERTION";
             }
         });
     }
 
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
     static String licenseName(List<License> licenses) {
-        if (licenses == null || licenses.isEmpty() || licenses.get(0).getName() == null || licenses.get(0).getName().isBlank()) {
+        if (licenses == null || licenses.isEmpty() || licenses.get(0).getName() == null
+                || licenses.get(0).getName().isBlank()) {
             return "NOASSERTION";
         }
         return licenses.get(0).getName().trim();
