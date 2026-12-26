@@ -76,7 +76,7 @@ case "${1:-}" in
         dev "grype db update && grype db status"
         ;;
     test)
-        dev "cd begrape-ledger && forge build && forge test && cd .. && mvn -B clean verify"
+        dev "cd begrape-ledger && forge build && forge test --no-match-contract GasBenchmark && cd .. && mvn -B clean verify"
         ;;
     it)
         services
@@ -86,6 +86,9 @@ case "${1:-}" in
             dev "cd begrape-ledger && forge coverage --report summary --no-match-contract GasBenchmark && cd .. && mvn -B verify jacoco:report \
                 && for m in begrape-core begrape-maven-plugin begrape-daemon; do echo \"\$m: \$m/target/site/jacoco/index.html\"; done"
             ;;
+    gas)
+        dev "mkdir -p docs/gas && cd begrape-ledger && forge test --match-contract GasBenchmark -vv && bash script/gas-table.sh"
+        ;;
     daemon)
         check_daemon_config
         registry
@@ -97,7 +100,7 @@ case "${1:-}" in
         compose --profile services --profile tools --profile daemon down
         ;;
     *)
-        echo "Uso: docker/run.sh images|grype-db|test|it|coverage|daemon|stop" >&2
+        echo "Uso: docker/run.sh images|grype-db|test|it|coverage|gas|daemon|stop" >&2
         exit 64
         ;;
 esac

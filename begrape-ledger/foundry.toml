@@ -6,5 +6,5 @@ solc = "0.8.28"
 evm_version = "cancun"
 fs_permissions = [{ access = "read-write", path = "../docs/gas" }]
 optimizer = false
+isolate = true
 
-# See more config options https://github.com/foundry-rs/foundry/blob/master/crates/config/README.md#all-options
