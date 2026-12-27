@@ -30,6 +30,11 @@ with_services=(-e BEGRAPE_NODE_URL=http://anvil:8545 -e BEGRAPE_IPFS_URL=http://
 deploy='cd begrape-ledger && forge script script/Deploy.s.sol --rpc-url "$BEGRAPE_NODE_URL" --broadcast \
     --private-key "$(cast wallet private-key "'"$MNEMONIC"'" 0)" | grep BeGrapeLedger: && rm -rf broadcast && cd ..'
 
+# percentuale di righe coperte per modulo, dal report CSV di JaCoCo (rnf-19)
+line_coverage='for m in begrape-core begrape-maven-plugin begrape-daemon; do awk -F, -v m="$m" \
+    "NR > 1 { missed += \$8; covered += \$9 } END { printf \"Copertura righe %s: %.1f%%\n\", m, 100 * covered / (missed + covered) }" \
+    "$m/target/site/jacoco/jacoco.csv" && echo "  dettaglio: $m/target/site/jacoco/index.html"; done'
+
 # predefinito di BeGrape: primo deploy dell'account 0 su un Anvil appena avviato
 REGISTRY_ADDRESS="${BEGRAPE_REGISTRY_ADDRESS:-0x5FbDB2315678afecb367f032d93F642f64180aa3}"
 
@@ -82,10 +87,10 @@ case "${1:-}" in
         services
         dev "${with_services[@]}" "$deploy && mvn -B verify -Pit"
         ;;
-        coverage)
-            dev "cd begrape-ledger && forge coverage --report summary --no-match-contract GasBenchmark && cd .. && mvn -B verify jacoco:report \
-                && for m in begrape-core begrape-maven-plugin begrape-daemon; do echo \"\$m: \$m/target/site/jacoco/index.html\"; done"
-            ;;
+    coverage)
+        # clean: altrimenti si sommerebbe la copertura dei test di integrazione eseguiti prima
+        dev "cd begrape-ledger && forge coverage --report summary --no-match-contract GasBenchmark && cd .. && mvn -B clean verify && $line_coverage"
+        ;;
     gas)
         dev "mkdir -p docs/gas && cd begrape-ledger && forge test --match-contract GasBenchmark -vv && bash script/gas-table.sh"
         ;;
