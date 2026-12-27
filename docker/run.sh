@@ -73,6 +73,18 @@ exit_as_daemon() {
     exit "${BASH_REMATCH[1]}"
 }
 
+# Demo in un progetto Compose separato, senza porte sull'host: i servizi già attivi e i loro dati restano intatti.
+# Anvil lo avvia demo.sh nel container dev; alla fine si eliminano soltanto container e rete di questa esecuzione.
+demo() {
+    export COMPOSE_PROJECT_NAME="begrape-demo-$$"
+    trap 'compose --profile services --profile tools down --remove-orphans --volumes --timeout 5 >/dev/null 2>&1 ||
+        echo "Pulizia non riuscita. Azione: eseguire docker compose -p $COMPOSE_PROJECT_NAME down --remove-orphans" >&2' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM HUP
+    compose --profile services run -d --rm --use-aliases ipfs daemon --migrate=true --offline >/dev/null
+    dev "bash demo/demo.sh --docker"
+}
+
 case "${1:-}" in
     images)
         compose --profile services --profile tools --profile daemon build dev daemon
@@ -94,6 +106,9 @@ case "${1:-}" in
     gas)
         dev "mkdir -p docs/gas && cd begrape-ledger && forge test --match-contract GasBenchmark -vv && bash script/gas-table.sh"
         ;;
+    demo)
+        demo
+        ;;
     daemon)
         check_daemon_config
         registry
@@ -105,7 +120,7 @@ case "${1:-}" in
         compose --profile services --profile tools --profile daemon down
         ;;
     *)
-        echo "Uso: docker/run.sh images|grype-db|test|it|coverage|gas|daemon|stop" >&2
+        echo "Uso: docker/run.sh images|grype-db|test|it|coverage|gas|demo|daemon|stop" >&2
         exit 64
         ;;
 esac
