@@ -1,7 +1,7 @@
 # Verifica dei requisiti non funzionali
 
-Misure e controlli della #42 (attività A17 della WBS). La tabella finale elenca tutti i 23 requisiti non funzionali Must
-con il test che li verifica o, se un test non basta, con la nota d'ispezione.
+Misure e controlli della #42 (attività A17 della WBS), ripetuti con la #98. La tabella finale elenca tutti i 23
+requisiti non funzionali Must con il test che li verifica o, se un test non basta, con la nota d'ispezione.
 
 ## Prestazioni (rnf-01)
 
@@ -9,8 +9,14 @@ Limite: 30 s aggiunti a `mvn verify` per un progetto con 100 componenti già reg
 
 | Ambiente | Tempo misurato | Data |
 |---|---|---|
-| Locale | 3,1 s | 27/12/2026 |
-| Docker | 3,4 s | 27/12/2026 |
+| Locale, WSL2 | 3,1 s | 27/12/2026 |
+| Docker, WSL2 | 3,4 s | 27/12/2026 |
+| Locale, portatile Linux a batteria | da 23,6 a 30,3 s (6 prove, una oltre il limite) | 28/12/2026 |
+| Docker, portatile Linux a batteria | da 17,2 a 18,5 s (3 prove) | 28/12/2026 |
+
+Sul portatile quasi tutto il tempo serve a Grype per caricare la base dati (4,2 GB), che non restava nella cache del
+disco: una scansione ha letto 6,5 GB ed è durata 17,9 s, contro 2,8 s con la base dati in RAM. Se la memoria libera è
+poca e il disco è lento, il limite si può quindi superare.
 
 La misura è fatta da `PerformanceIT`: 100 componenti più il progetto su un registro appena distribuito, Anvil locale e
 Grype reale con la base dati già aggiornata. Comprende la scrittura e la rilettura della SBOM, la lettura del registro, la
@@ -35,11 +41,11 @@ mvn -B verify -Pit -pl begrape-maven-plugin -am -Dit.test=PerformanceIT -Dfailsa
 ## Copertura delle righe (rnf-19)
 
 Limite: 80 % per ogni modulo e per il contratto. Si misura con `docker/run.sh coverage`, senza contare i test di
-integrazione del profilo `it`. È escluso solo il wrapper del contratto generato da web3j.
+integrazione del profilo `it`. È escluso solo il wrapper del contratto generato da web3j. Valori del 28/12/2026.
 
 | Parte | Righe coperte |
 |---|---|
-| Libreria (`begrape-core`) | 94,4 % |
+| Libreria (`begrape-core`) | 95,0 % |
 | Plugin (`begrape-maven-plugin`) | 96,1 % |
 | Demone (`begrape-daemon`) | 88,6 % |
 | Contratto (`BeGrapeLedger.sol`) | 100,00 % |

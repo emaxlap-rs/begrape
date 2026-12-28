@@ -17,14 +17,20 @@ import it.team34.begrape.types.Component;
 import it.team34.begrape.types.RegistrationRequest;
 import it.team34.begrape.types.Role;
 import it.team34.begrape.types.Severity;
+import it.team34.begrape.types.VulnerabilityReport;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.web3j.abi.EventEncoder;
+import org.web3j.abi.datatypes.Event;
 import org.web3j.crypto.Credentials;
 import org.web3j.crypto.Hash;
 import org.web3j.protocol.Web3j;
+import org.web3j.protocol.core.DefaultBlockParameterName;
+import org.web3j.protocol.core.methods.request.EthFilter;
+import org.web3j.protocol.core.methods.response.Log;
 import org.web3j.protocol.http.HttpService;
 import org.web3j.tx.RawTransactionManager;
 import org.web3j.tx.gas.StaticGasProvider;
@@ -356,6 +362,9 @@ class Web3jRegistryClientTest {
             assertThat(r.reporter()).isEqualToIgnoringCase(reporter.getAddress());
         });
         assertThatThrownBy(() -> reporterClient.withdraw(C, cve)).isInstanceOf(ReportNotActiveException.class);
+        reporterClient.report(C, cve, Severity.LOW);
+        assertThat(reader.reports(C)).extracting(VulnerabilityReport::withdrawn).containsExactly(true, false);
+        assertThat(reader.isActivelyReported(C, cve)).isTrue();
     }
 
     @Test
@@ -385,8 +394,9 @@ class Web3jRegistryClientTest {
     @Test
     @Tag("rf-13_01")
     @Tag("rf-13_02")
-    @DisplayName("rf-13_01 rf-13_02 concessione e revoca da parte dell'amministratore")
-    void roles() {
+    @Tag("rf-12_03")
+    @DisplayName("rf-13_01 rf-13_02 rf-12_03 concessione e revoca da parte dell'amministratore, con account e momento")
+    void roles() throws Exception {
         Credentials other = AnvilNode.account(3);
         adminClient.grantRole(Role.REGISTRANT, other.getAddress());
         try (var c = new Web3jRegistryClient(node.url(), address, Optional.of(other), TIMEOUT)) {
@@ -396,5 +406,31 @@ class Web3jRegistryClientTest {
                     .isInstanceOf(UnauthorizedAccountException.class);
         }
         assertThat(reader.component("pkg:maven/x/da-altro@1")).isPresent();
+
+        Instant granted = roleChangeTime(BeGrapeLedger.ROLEGRANTED_EVENT, other.getAddress());
+        Instant revoked = roleChangeTime(BeGrapeLedger.ROLEREVOKED_EVENT, other.getAddress());
+        assertThat(granted).isAfter(Instant.EPOCH);
+        assertThat(revoked).isAfterOrEqualTo(granted);
+    }
+
+    /** Controlla che l'evento sull'account sia uno solo, eseguito dall'amministratore; il momento è quello del blocco. */
+    private static Instant roleChangeTime(Event event, String account) throws IOException {
+        Web3j web3j = Web3j.build(new HttpService(node.url()));
+        try {
+            var filter = new EthFilter(DefaultBlockParameterName.EARLIEST, DefaultBlockParameterName.LATEST, address);
+            filter.addSingleTopic(EventEncoder.encode(event)).addNullTopic().addSingleTopic(topic(account));
+            var logs = web3j.ethGetLogs(filter).send().getLogs();
+            assertThat(logs).hasSize(1);
+            Log log = (Log) logs.get(0).get();
+            assertThat(log.getTopics().get(3)).isEqualTo(topic(admin.getAddress()));
+            return Instant.ofEpochSecond(web3j.ethGetBlockByHash(log.getBlockHash(), false).send().getBlock()
+                    .getTimestamp().longValueExact());
+        } finally {
+            web3j.shutdown();
+        }
+    }
+
+    private static String topic(String account) {
+        return Numeric.toHexStringWithPrefixZeroPadded(Numeric.toBigInt(account), 64);
     }
 }
