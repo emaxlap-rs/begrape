@@ -22,6 +22,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -40,13 +41,15 @@ import static org.awaitility.Awaitility.await;
 
 /**
  * Sottoscrizione agli alert quando il nodo smette di rispondere o riparte con una blockchain nuova. Il client osservato passa
- * da un proxy locale, che può rispondere 503 oppure inoltrare le richieste a un altro nodo Anvil.
+ * da un proxy locale, che può rispondere 503 (a tutto o solo a {@code eth_getLogs}), dare una risposta senza risultato oppure
+ * inoltrare le richieste a un altro nodo Anvil.
  */
 class AlertSubscriptionTest {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(10);
     private static final Credentials ADMIN = AnvilNode.account(0);
     private static final String PURL = "pkg:maven/it.test/d@1.0.0";
+    private static final String NULL_RESULT = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":null}";
 
     private final HttpClient http = HttpClient.newHttpClient();
     private final List<String> received = new CopyOnWriteArrayList<>();
@@ -73,6 +76,8 @@ class AlertSubscriptionTest {
 
     private volatile String target;
     private volatile boolean down;
+    /** Risposta del proxy alle sole {@code eth_getLogs}: null le inoltra al nodo, una stringa vuota vale 503. */
+    private volatile String logsAnswer;
     private ExecutorService threads;
     private HttpServer proxy;
     private AnvilNode node;
@@ -107,6 +112,14 @@ class AlertSubscriptionTest {
             if (down) {
                 refused.incrementAndGet();
                 exchange.sendResponseHeaders(503, -1);
+                return;
+            }
+            String answer = logsAnswer;
+            if (answer != null && new String(request, StandardCharsets.UTF_8).contains("eth_getLogs")) {
+                byte[] body = answer.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(body.length == 0 ? 503 : 200, body.length == 0 ? -1 : body.length);
+                exchange.getResponseBody().write(body);
                 return;
             }
             var response = http.send(HttpRequest.newBuilder(URI.create(target)).header("Content-Type", "application/json")
@@ -195,6 +208,28 @@ class AlertSubscriptionTest {
         assertThat(received).containsExactly("CVE-2026-0001", "CVE-2026-0002");
         assertThat(messagesWith("Ricezione degli alert sospesa")).as("un solo avviso per tutta l'interruzione").isEqualTo(1);
         assertThat(messagesWith("risponde di nuovo")).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("rf-09_01")
+    @DisplayName("rf-09_01 se fallisce solo la lettura dei log l'alert non va perso: arriva alla lettura successiva, una volta sola")
+    void alertWhenOnlyLogsFail() {
+        String address = prepareRegistry(node);
+        try (var direct = direct(node, address); var c = observer(address); var s = c.subscribe(Set.of(PURL), this::add)) {
+            int failures = 0;
+            for (String answer : List.of("", NULL_RESULT)) {
+                int expected = ++failures;
+                logsAnswer = answer;
+                direct.report(PURL, "CVE-2026-001" + expected, Severity.HIGH);
+                await().atMost(Duration.ofSeconds(15)).until(() -> messagesWith("Ricezione degli alert sospesa") == expected);
+                assertThat(received).hasSize(expected - 1);
+                logsAnswer = null;
+                await().atMost(Duration.ofSeconds(15)).until(() -> received.size() >= expected);
+            }
+            awaitMore(answered);
+        }
+        assertThat(received).containsExactly("CVE-2026-0011", "CVE-2026-0012");
+        assertThat(messages).as("la causa è comprensibile").noneMatch(m -> m.contains("NullPointerException"));
     }
 
     @Test

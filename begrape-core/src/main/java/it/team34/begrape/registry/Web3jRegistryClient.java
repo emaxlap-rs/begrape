@@ -552,11 +552,12 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
                         DefaultBlockParameter.valueOf(latest.getNumber()), address)
                         .addSingleTopic(ALERT_SIGNATURE).addOptionalTopics(ids);
                 var response = web3j.ethGetLogs(filter).send();
-                if (response.hasError()) {
-                    throw new IOException(response.getError().getMessage());
+                if (response.hasError() || response.getLogs() == null) {
+                    throw new IOException(response.hasError() ? response.getError().getMessage() : "log non disponibili");
                 }
-                markRead(latest);
-                return response.getLogs().stream().map(l -> (Log) l.get()).toList();
+                List<Log> logs = response.getLogs().stream().map(l -> (Log) l.get()).toList();
+                markRead(latest); // solo dopo aver letto i log: altrimenti un errore li farebbe perdere
+                return logs;
             } catch (IOException | ClientConnectionException e) {
                 throw unreachable(e);
             }
