@@ -341,9 +341,9 @@ Ricavate da `docs/note-implementazione.md` §1–§2 (`origin/claude-dev` @ `764
 
 | Diagrammi UML / §5.2 | `BeGrapeLedger.sol` (codice) | Tipo | Note |
 |---|---|---|---|
-| `Alert(affected, origin, affectedPurl, originPurl, vulnId, severity)` | `Alert(componentId, vulnId)` | evento | Origine, gravità e purl sono risolti dai log `VulnerabilityReported` e `ComponentRegistered` (`rf-08_04`, `rf-09_02`) |
+| `Alert(affected, origin, affectedPurl, originPurl, vulnId, severity)` | `Alert(componentId, vulnId, componentPurl, originPurl, severity)` | evento | I quattro dati richiesti sono tutti nell'evento (`rf-08_04`, `rf-09_02`); manca solo l'id dell'origine, che è `keccak256(originPurl)` |
 | `componentCount` / `componentIdAt` | *assenti* | funzione | Sostituite dai log `ComponentRegistered` (`rf-14_01`) |
-| `Component.purl`, `Component.license` (storage) | solo in evento `ComponentRegistered` | campo / evento | Scelta per ridurre il gas (`rf-06_01`, `rf-07_01`); la libreria li legge dai log |
+| `Component.purl`, `Component.license` (storage) | `Component.purl` in storage; `license` solo in evento `ComponentRegistered` | campo / evento | Il purl serve all'evento `Alert` (`rf-08_04`); la licenza resta fuori per ridurre il gas (`rf-06_01`, `rf-07_01`). La libreria li legge entrambi dai log |
 | `ComponentNotRegistered` | `NotRegistered` | errore | Solo nome diverso (`rf-08_01`, `rf-05_03`) |
 | `DependencyNotRegistered` | `DependencyNotRegistered` | errore | Invariato; causa revert del batch (`rf-06_03`) |
 | `EmptyPurl` | *assente* (c'è `EmptyVulnId`) | errore | Il purl è validato lato libreria prima della transazione (`rnf-13`) |

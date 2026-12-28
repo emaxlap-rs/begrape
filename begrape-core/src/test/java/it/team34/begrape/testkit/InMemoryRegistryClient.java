@@ -238,14 +238,11 @@ public class InMemoryRegistryClient implements RegistryClient {
         if (!components.containsKey(purl)) {
             throw new ComponentNotRegisteredException(purl);
         }
-        Optional<VulnerabilityReport> existing = find(purl, vulnerabilityId);
-        if (existing.filter(VulnerabilityReport::isActive).isPresent()) {
+        if (find(purl, vulnerabilityId).filter(VulnerabilityReport::isActive).isPresent()) {
             throw new VulnerabilityAlreadyReportedException(purl, vulnerabilityId);
         }
-        List<VulnerabilityReport> list = reports.computeIfAbsent(purl, k -> new ArrayList<>());
-        VulnerabilityReport added = new VulnerabilityReport(vulnerabilityId, severity, account,
-                Instant.ofEpochSecond(block), false, Optional.empty());
-        existing.ifPresentOrElse(r -> list.set(list.indexOf(r), added), () -> list.add(added));
+        reports.computeIfAbsent(purl, k -> new ArrayList<>()).add(new VulnerabilityReport(vulnerabilityId, severity,
+                account, Instant.ofEpochSecond(block), false, Optional.empty()));
         propagate(purl, vulnerabilityId, severity);
         transactions++;
     }
@@ -290,7 +287,7 @@ public class InMemoryRegistryClient implements RegistryClient {
 
     private Optional<VulnerabilityReport> find(String purl, String vulnerabilityId) {
         return reports.getOrDefault(purl, List.of()).stream()
-                .filter(r -> r.vulnerabilityId().equals(vulnerabilityId)).findFirst();
+                .filter(r -> r.vulnerabilityId().equals(vulnerabilityId)).reduce((first, last) -> last);
     }
 
     @Override
