@@ -35,6 +35,11 @@ public final class AnvilNode implements AutoCloseable {
         if (external != null && !external.isBlank()) {
             return new AnvilNode(external, null);
         }
+        return startLocal();
+    }
+
+    /** Avvia sempre un nuovo processo, anche con BEGRAPE_NODE_URL: serve ai test che fermano o sostituiscono il nodo. */
+    public static AnvilNode startLocal() {
         try {
             int port;
             try (ServerSocket s = new ServerSocket(0)) {

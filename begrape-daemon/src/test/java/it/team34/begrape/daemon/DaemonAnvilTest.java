@@ -2,6 +2,7 @@ package it.team34.begrape.daemon;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import it.team34.begrape.errors.BeGrapeException;
 import it.team34.begrape.errors.MissingCredentialsException;
 import it.team34.begrape.registry.Web3jRegistryClient;
 import it.team34.begrape.testkit.AnvilNode;
@@ -104,6 +105,22 @@ class DaemonAnvilTest {
                 }
                 assertThat(lines(stdout)).hasSize(CHAIN.size());
             }
+        }
+    }
+
+    @Test
+    @Tag("rf-09_01")
+    @Tag("rnf-16")
+    @DisplayName("rf-09_01 rnf-16 senza il contratto all'indirizzo indicato il demone non parte e dice causa e azione")
+    void refusesToStartWithoutContract() throws Exception {
+        try (AnvilNode node = AnvilNode.start()) {
+            String empty = "0x" + "1".repeat(40);
+            var stderr = new ByteArrayOutputStream();
+            assertThatThrownBy(() -> Main.start(configuration(node, empty), conf -> new Web3jRegistryClient(conf.nodeUrl(),
+                    conf.registryAddress(), Optional.empty(), conf.timeout()), System.out, new PrintStream(stderr, true, StandardCharsets.UTF_8)))
+                    .isInstanceOf(BeGrapeException.class).hasMessageContaining(empty)
+                    .hasMessageContaining("nessun contratto").hasMessageContaining("Azione:");
+            assertThat(stderr.toString(StandardCharsets.UTF_8)).doesNotContain("in ascolto");
         }
     }
 

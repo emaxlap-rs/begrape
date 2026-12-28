@@ -1,6 +1,5 @@
 package it.team34.begrape.registry;
 
-import io.reactivex.disposables.Disposable;
 import it.team34.begrape.errors.BeGrapeException;
 import it.team34.begrape.errors.DependencyNotRegisteredException;
 import it.team34.begrape.errors.MissingCredentialsException;
@@ -27,6 +26,7 @@ import org.web3j.protocol.core.RemoteFunctionCall;
 import org.web3j.protocol.core.Response;
 import org.web3j.protocol.core.methods.request.EthFilter;
 import org.web3j.protocol.core.methods.request.Transaction;
+import org.web3j.protocol.core.methods.response.EthBlock;
 import org.web3j.protocol.core.methods.response.EthEstimateGas;
 import org.web3j.protocol.core.methods.response.Log;
 import org.web3j.protocol.core.methods.response.TransactionReceipt;
@@ -54,6 +54,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Client web3j per il registro BeGrapeLedger. Purl, licenza e riferimento SBOM si leggono dai log
@@ -65,6 +67,7 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
 
     public static final long CHAIN_ID_ANVIL = 31337;
     static final long MAX_BATCH_GAS = 15_000_000;
+    private static final long POLLING_MILLIS = 500;
     private static final System.Logger LOGGER = System.getLogger(Web3jRegistryClient.class.getName());
     private static final String REGISTRATION_SIGNATURE = EventEncoder.encode(BeGrapeLedger.COMPONENTREGISTERED_EVENT);
     private static final String ALERT_SIGNATURE = EventEncoder.encode(BeGrapeLedger.ALERT_EVENT);
@@ -102,7 +105,7 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
             t.setDaemon(true);
             return t;
         });
-        this.web3j = Web3j.build(new HttpService(nodeUrl, http), 500, executor);
+        this.web3j = Web3j.build(new HttpService(nodeUrl, http), POLLING_MILLIS, executor);
         TransactionManager tm = credentials.<TransactionManager>map(c -> new RawTransactionManager(
                         web3j, c, CHAIN_ID_ANVIL,
                         new PollingTransactionReceiptProcessor(web3j, 200, Math.max(1, (int) (timeout.toMillis() / 200)))))
@@ -462,20 +465,144 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
 
     @Override
     public Subscription subscribe(Set<String> purl, AlertListener listener) {
+        if (purl.isEmpty()) {
+            // in un filtro sui log un insieme vuoto vale come "tutti i componenti"
+            throw new BeGrapeException("Nessun componente indicato per la sottoscrizione agli alert",
+                    "indicare almeno un purl da osservare");
+        }
         verifyNetwork();
-        String[] ids = purl.stream().map(p -> hex(id(p))).toArray(String[]::new);
-        var filter = new EthFilter(DefaultBlockParameterName.LATEST, DefaultBlockParameterName.LATEST, address)
-                .addSingleTopic(ALERT_SIGNATURE).addOptionalTopics(ids);
-        Disposable d = web3j.ethLogFlowable(filter).subscribe(
-                log -> deliver(log, listener),
-                error -> LOGGER.log(System.Logger.Level.ERROR, "Sottoscrizione agli alert interrotta", error));
-        return d::dispose;
+        var polling = new AlertPolling(purl.stream().map(p -> hex(id(p))).toArray(String[]::new), listener);
+        polling.start();
+        return polling;
     }
 
     /**
-     * Consegna un alert. Nessun errore deve uscire da qui: RxJava chiuderebbe la sottoscrizione e gli alert successivi
-     * andrebbero persi in silenzio.
+     * Sottoscrizione che interroga il nodo ogni {@value #POLLING_MILLIS} ms: legge i log dal primo blocco non ancora letto
+     * e avanza solo se la lettura riesce, quindi gli alert emessi mentre il nodo non risponde arrivano quando torna. I filtri
+     * di web3j non bastano: il nodo li dimenticherebbe a ogni riavvio, insieme agli alert emessi nel frattempo.
      */
+    private final class AlertPolling implements Runnable, Subscription {
+
+        private final String[] ids;
+        private final AlertListener listener;
+        private BigInteger nextUnread;
+        /** Hash del blocco che precede {@code nextUnread}: se cambia, la blockchain è ripartita da zero. */
+        private String lastReadHash;
+        /** Ultimo problema segnalato, per scriverlo una volta sola; null se il nodo risponde. */
+        private String problem;
+        private volatile boolean closed;
+        private ScheduledFuture<?> task;
+
+        AlertPolling(String[] ids, AlertListener listener) {
+            this.ids = ids;
+            this.listener = listener;
+        }
+
+        /** Da qui in poi ogni alert viene ricevuto; fallisce se all'indirizzo non c'è un contratto. */
+        void start() {
+            try {
+                var code = web3j.ethGetCode(address, DefaultBlockParameterName.LATEST).send();
+                if (code.hasError()) {
+                    throw new IOException(code.getError().getMessage());
+                }
+                if (Numeric.cleanHexPrefix(code.getCode()).isEmpty()) {
+                    throw new BeGrapeException("All'indirizzo " + address + " non c'è nessun contratto",
+                            "distribuire il registro o correggere l'indirizzo (registryAddress / BEGRAPE_REGISTRY_ADDRESS)");
+                }
+                markRead(block(DefaultBlockParameterName.LATEST));
+            } catch (IOException | ClientConnectionException e) {
+                throw unreachable(e);
+            }
+            task = executor.scheduleWithFixedDelay(this, POLLING_MILLIS, POLLING_MILLIS, TimeUnit.MILLISECONDS);
+        }
+
+        @Override
+        public void run() {
+            try {
+                List<Log> logs = unreadLogs();
+                if (problem != null) {
+                    problem = null;
+                    LOGGER.log(System.Logger.Level.INFO, "Il nodo " + url + " risponde di nuovo: ricezione degli alert ripresa");
+                }
+                for (Log log : logs) {
+                    if (closed) {
+                        return;
+                    }
+                    deliver(log, listener);
+                }
+            } catch (RuntimeException | Error e) {
+                // Nessun errore deve uscire da qui: l'executor smetterebbe di interrogare il nodo, in silenzio.
+                warnOnce(e instanceof BeGrapeException ? e.getMessage() : e.toString());
+            }
+        }
+
+        private List<Log> unreadLogs() {
+            verifyNetwork();
+            try {
+                EthBlock.Block latest = block(DefaultBlockParameterName.LATEST);
+                if (nextUnread.signum() > 0 && !sameChain(latest)) {
+                    nextUnread = BigInteger.ZERO;
+                    LOGGER.log(System.Logger.Level.WARNING, "La blockchain del nodo " + url + " è ripartita da zero: gli alert si"
+                            + " rileggono dal primo blocco. Azione: verificare che il registro sia di nuovo all'indirizzo " + address);
+                }
+                if (latest.getNumber().compareTo(nextUnread) < 0) {
+                    return List.of(); // nessun nuovo blocco
+                }
+                var filter = new EthFilter(DefaultBlockParameter.valueOf(nextUnread),
+                        DefaultBlockParameter.valueOf(latest.getNumber()), address)
+                        .addSingleTopic(ALERT_SIGNATURE).addOptionalTopics(ids);
+                var response = web3j.ethGetLogs(filter).send();
+                if (response.hasError()) {
+                    throw new IOException(response.getError().getMessage());
+                }
+                markRead(latest);
+                return response.getLogs().stream().map(l -> (Log) l.get()).toList();
+            } catch (IOException | ClientConnectionException e) {
+                throw unreachable(e);
+            }
+        }
+
+        private void markRead(EthBlock.Block block) {
+            nextUnread = block.getNumber().add(BigInteger.ONE);
+            lastReadHash = block.getHash();
+        }
+
+        /** Il solo numero non basta: dopo un riavvio la nuova blockchain può essere già più lunga della precedente. */
+        private boolean sameChain(EthBlock.Block latest) throws IOException {
+            BigInteger lastRead = nextUnread.subtract(BigInteger.ONE);
+            int comparison = latest.getNumber().compareTo(lastRead);
+            if (comparison < 0) {
+                return false;
+            }
+            EthBlock.Block block = comparison == 0 ? latest : block(DefaultBlockParameter.valueOf(lastRead));
+            return block.getHash().equals(lastReadHash);
+        }
+
+        private EthBlock.Block block(DefaultBlockParameter position) throws IOException {
+            EthBlock response = web3j.ethGetBlockByNumber(position, false).send();
+            if (response.hasError() || response.getBlock() == null) {
+                throw new IOException(response.hasError() ? response.getError().getMessage() : "blocco non trovato");
+            }
+            return response.getBlock();
+        }
+
+        private void warnOnce(String cause) {
+            if (closed || executor.isShutdown() || cause.equals(problem)) {
+                return;
+            }
+            problem = cause;
+            LOGGER.log(System.Logger.Level.WARNING,
+                    "Ricezione degli alert sospesa, riprende da sola quando il nodo risponde. " + cause);
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+            task.cancel(false);
+        }
+    }
+
+    /** Consegna un alert. Un errore riguarda solo questo alert: quelli successivi si consegnano comunque. */
     private static void deliver(Log log, AlertListener listener) {
         Alert alert;
         try {
@@ -487,7 +614,7 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         }
         try {
             listener.onAlert(alert);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException | Error e) {
             LOGGER.log(System.Logger.Level.ERROR, "Il ricevitore non ha gestito l'alert " + alert, e);
         }
     }

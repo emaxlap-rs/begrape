@@ -57,9 +57,9 @@ public record DaemonConfiguration(String nodeUrl, String registryAddress, Set<St
         }
         String registryAddress = setting(p, "registryAddress", environment, "BEGRAPE_REGISTRY_ADDRESS", BeGrape.REGISTRY_ADDRESS);
         if (!registryAddress.matches("0x[0-9a-fA-F]{40}")) {
-            // Il nodo rifiuterebbe il filtro degli eventi solo dopo l'avvio e il demone resterebbe acceso senza ricevere nulla.
-            throw new BeGrapeException("L'indirizzo del registro \"" + registryAddress + "\" non è valido",
-                    "indicare in registryAddress 0x seguito da 40 cifre esadecimali");
+            // Il messaggio non riporta il valore: potrebbe essere una chiave scritta nel posto sbagliato.
+            throw new BeGrapeException("L'indirizzo del registro indicato non è valido",
+                    "indicare in registryAddress o in BEGRAPE_REGISTRY_ADDRESS 0x seguito da 40 cifre esadecimali");
         }
         return new DaemonConfiguration(
                 setting(p, "nodeUrl", environment, "BEGRAPE_NODE_URL", BeGrape.NODE_URL), registryAddress,

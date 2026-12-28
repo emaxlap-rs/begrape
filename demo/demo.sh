@@ -131,7 +131,7 @@ build() { # log atteso fase progetto [opzioni]
 json_field() { sed -n 's/.*"'"$1"'":"\([^"]*\)".*/\1/p' <<<"$2"; } # campo riga
 
 alert_count() { grep -c '' "$OUT/alert.jsonl" 2>/dev/null || true; }
-poll_count() { grep -c '^eth_getFilterChanges' "$OUT/anvil.log" || true; }
+poll_count() { grep -c '^eth_getBlockByNumber' "$OUT/anvil.log" || true; }
 alerts_received() { [ "$(alert_count)" -ge 4 ]; }
 polled_since() { [ "$(poll_count)" -ge $(($1 + 3)) ]; }
 
@@ -226,7 +226,7 @@ java -jar begrape-daemon/target/begrape-daemon.jar --config "$OUT/daemon.propert
 PROCESSES+=($!)
 wait_until 30 grep -qs "in ascolto" "$OUT/daemon.err" || true
 check "demone avviato" "sì" "$(contains "$OUT/daemon.err" "in ascolto su $BEGRAPE_NODE_URL per 4 componenti, canale log")"
-# il messaggio precede la creazione del filtro sul nodo: solo le interrogazioni periodiche provano che è in ascolto
+# solo le interrogazioni periodiche del nodo provano che è davvero in ascolto
 check "demone in ascolto sul nodo" "sì" "$(if wait_until 30 polled_since "$POLLS"; then echo sì; else echo no; fi)"
 check "alert prima della segnalazione" "0" "$(alert_count)"
 
