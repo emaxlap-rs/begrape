@@ -81,7 +81,8 @@ case "${1:-}" in
         dev "grype db update && grype db status"
         ;;
     test)
-        dev "cd begrape-ledger && forge build && forge test --no-match-contract GasBenchmark && cd .. && mvn -B clean verify"
+        # l'immagine contiene anvil: se manca, i test devono fallire invece di essere saltati
+        dev -e BEGRAPE_REQUIRE_ANVIL=true "cd begrape-ledger && forge build && forge test --no-match-contract GasBenchmark && cd .. && mvn -B clean verify"
         ;;
     it)
         services

@@ -18,7 +18,6 @@ import it.team34.begrape.types.RegistrationRequest;
 import it.team34.begrape.types.Role;
 import it.team34.begrape.types.Severity;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -226,7 +225,7 @@ class Web3jRegistryClientTest {
             p = new ProcessBuilder("anvil", "--port", String.valueOf(port), "--silent", "--chain-id", "31337")
                     .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         } catch (IOException e) {
-            Assumptions.abort("anvil non disponibile: test di arresto del nodo saltato");
+            AnvilNode.unavailable("Il comando anvil non è disponibile");
             return;
         }
         try (var c = new Web3jRegistryClient("http://127.0.0.1:" + port, address, Optional.empty(), Duration.ofSeconds(2))) {
@@ -258,7 +257,7 @@ class Web3jRegistryClientTest {
             p = new ProcessBuilder("anvil", "--port", String.valueOf(port), "--silent", "--chain-id", "1")
                     .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         } catch (IOException e) {
-            Assumptions.abort("anvil non disponibile: test sul chainId saltato");
+            AnvilNode.unavailable("Il comando anvil non è disponibile");
             return;
         }
         try (var c = new Web3jRegistryClient("http://127.0.0.1:" + port, address, Optional.empty(), TIMEOUT)) {
