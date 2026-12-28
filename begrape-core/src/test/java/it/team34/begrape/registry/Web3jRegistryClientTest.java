@@ -1,5 +1,6 @@
 package it.team34.begrape.registry;
 
+import it.team34.begrape.errors.BeGrapeException;
 import it.team34.begrape.errors.ComponentAlreadyRegisteredException;
 import it.team34.begrape.errors.ComponentNotRegisteredException;
 import it.team34.begrape.errors.DependencyNotRegisteredException;
@@ -10,8 +11,10 @@ import it.team34.begrape.errors.RegistryUnreachableException;
 import it.team34.begrape.errors.ReportNotActiveException;
 import it.team34.begrape.errors.UnauthorizedAccountException;
 import it.team34.begrape.errors.VulnerabilityAlreadyReportedException;
+import it.team34.begrape.interfaces.RegistryClient;
 import it.team34.begrape.registry.contract.BeGrapeLedger;
 import it.team34.begrape.testkit.AnvilNode;
+import it.team34.begrape.testkit.InMemoryRegistryClient;
 import it.team34.begrape.types.Alert;
 import it.team34.begrape.types.Component;
 import it.team34.begrape.types.RegistrationRequest;
@@ -43,12 +46,15 @@ import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -365,6 +371,96 @@ class Web3jRegistryClientTest {
         reporterClient.report(C, cve, Severity.LOW);
         assertThat(reader.reports(C)).extracting(VulnerabilityReport::withdrawn).containsExactly(true, false);
         assertThat(reader.isActivelyReported(C, cve)).isTrue();
+    }
+
+    @Test
+    @Tag("rf-08_10")
+    @Tag("rf-05_03")
+    @Tag("rnf-17")
+    @DisplayName("rf-08_10 rnf-17 registro simulato e contratto rifiutano i ritiri con gli stessi errori e lo stesso storico")
+    void withdrawalMatchesInMemoryRegistry() {
+        List<String> expected = List.of(
+                "segnalazione inesistente: ReportNotActiveException",
+                "attiva, account senza ruolo: UnauthorizedAccountException (REPORTER_ROLE)",
+                "attiva, senza credenziali: MissingCredentialsException",
+                "attiva, altro segnalatore: UnauthorizedAccountException (segnalatore originale)",
+                "storico: [HIGH primo attiva]",
+                "ritiro valido: riuscito",
+                "storico: [HIGH primo ritirata]",
+                "ritirata, segnalatore originale: ReportNotActiveException",
+                "ritirata, altro segnalatore: UnauthorizedAccountException (segnalatore originale)",
+                "ritirata, account senza ruolo: UnauthorizedAccountException (REPORTER_ROLE)",
+                "storico: [HIGH primo ritirata]",
+                "nuova segnalazione dell'altro segnalatore: riuscito",
+                "di nuovo attiva, primo segnalatore: UnauthorizedAccountException (segnalatore originale)",
+                "storico: [HIGH primo ritirata, LOW altro attiva]",
+                "ritiro della nuova segnalazione: riuscito",
+                "di nuovo ritirata, primo segnalatore: UnauthorizedAccountException (segnalatore originale)",
+                "storico: [HIGH primo ritirata, LOW altro ritirata]");
+
+        // l'account 3 è riservato al test roles(), che conta gli eventi sui suoi ruoli
+        Credentials other = AnvilNode.account(4);
+        adminClient.grantRole(Role.REPORTER, other.getAddress());
+        try (var otherClient = new Web3jRegistryClient(node.url(), address, Optional.of(other), TIMEOUT)) {
+            assertThat(withdrawalOutcomes(registrantClient, reporterClient, otherClient, reader, reporter.getAddress()))
+                    .as("contratto su Anvil").isEqualTo(expected);
+        }
+
+        InMemoryRegistryClient simulated = new InMemoryRegistryClient().withRole(Role.REGISTRANT, "0xregistrant")
+                .withRole(Role.REPORTER, "0xreporter").withRole(Role.REPORTER, "0xother");
+        assertThat(withdrawalOutcomes(simulated.view("0xregistrant"), simulated.view("0xreporter"),
+                simulated.view("0xother"), simulated.view(null), "0xreporter"))
+                .as("registro simulato").isEqualTo(expected);
+        // una registrazione, due segnalazioni e due ritiri: i tentativi rifiutati non contano
+        assertThat(simulated.transactions()).isEqualTo(5);
+    }
+
+    /** Esegue la stessa sequenza di ritiri su un registro qualsiasi; {@code registrant} non ha il ruolo REPORTER. */
+    private static List<String> withdrawalOutcomes(RegistryClient registrant, RegistryClient first, RegistryClient other,
+                                                   RegistryClient withoutCredentials, String firstAddress) {
+        String purl = "pkg:maven/it.test/ritiri@1.0.0";
+        String cve = "CVE-2023-0102";
+        registrant.register(RegistrationRequest.dependency(purl, "MIT", List.of()));
+        List<String> outcomes = new ArrayList<>();
+        outcomes.add(outcome("segnalazione inesistente", () -> first.withdraw(purl, cve)));
+        first.report(purl, cve, Severity.HIGH);
+        outcomes.add(outcome("attiva, account senza ruolo", () -> registrant.withdraw(purl, cve)));
+        outcomes.add(outcome("attiva, senza credenziali", () -> withoutCredentials.withdraw(purl, cve)));
+        outcomes.add(outcome("attiva, altro segnalatore", () -> other.withdraw(purl, cve)));
+        outcomes.add(history(first, purl, firstAddress));
+        outcomes.add(outcome("ritiro valido", () -> first.withdraw(purl, cve)));
+        outcomes.add(history(first, purl, firstAddress));
+        outcomes.add(outcome("ritirata, segnalatore originale", () -> first.withdraw(purl, cve)));
+        outcomes.add(outcome("ritirata, altro segnalatore", () -> other.withdraw(purl, cve)));
+        outcomes.add(outcome("ritirata, account senza ruolo", () -> registrant.withdraw(purl, cve)));
+        outcomes.add(history(first, purl, firstAddress));
+        outcomes.add(outcome("nuova segnalazione dell'altro segnalatore", () -> other.report(purl, cve, Severity.LOW)));
+        outcomes.add(outcome("di nuovo attiva, primo segnalatore", () -> first.withdraw(purl, cve)));
+        outcomes.add(history(first, purl, firstAddress));
+        outcomes.add(outcome("ritiro della nuova segnalazione", () -> other.withdraw(purl, cve)));
+        outcomes.add(outcome("di nuovo ritirata, primo segnalatore", () -> first.withdraw(purl, cve)));
+        outcomes.add(history(first, purl, firstAddress));
+        return outcomes;
+    }
+
+    private static String outcome(String step, Runnable operation) {
+        try {
+            operation.run();
+            return step + ": riuscito";
+        } catch (BeGrapeException e) {
+            // i due casi di UnauthorizedAccountException si distinguono solo dal messaggio
+            String detail = Stream.of("REPORTER_ROLE", "segnalatore originale").filter(e.reason()::contains)
+                    .map(text -> " (" + text + ")").collect(Collectors.joining());
+            return step + ": " + e.getClass().getSimpleName() + detail;
+        }
+    }
+
+    private static String history(RegistryClient registry, String purl, String firstAddress) {
+        return "storico: " + registry.reports(purl).stream().map(r -> {
+            assertThat(r.withdrawnAt().isPresent()).isEqualTo(r.withdrawn());
+            return r.severity() + (r.reporter().equalsIgnoreCase(firstAddress) ? " primo " : " altro ")
+                    + (r.withdrawn() ? "ritirata" : "attiva");
+        }).toList();
     }
 
     @Test
