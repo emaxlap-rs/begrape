@@ -44,7 +44,6 @@ services:
       MAVEN_CONFIG: /workspace/.docker-cache/home/.m2
       GRYPE_DB_CACHE_DIR: /workspace/.docker-cache/grype
       MAVEN_OPTS: -Dmaven.repo.local=/workspace/.docker-cache/m2
-      SVM_HOME: /workspace/.docker-cache/svm
       BEGRAPE_NODE_URL: ${BEGRAPE_NODE_URL-}
       BEGRAPE_IPFS_URL: ${BEGRAPE_IPFS_URL-}
     networks: [begrape]

@@ -12,7 +12,8 @@ import java.time.Duration;
 
 /**
  * Nodo Anvil per i test: usa {@code BEGRAPE_NODE_URL} se impostata (Docker), altrimenti avvia
- * {@code anvil} su una porta libera; se nessuno dei due è disponibile il test viene saltato.
+ * {@code anvil} su una porta libera; se nessuno dei due è disponibile il test viene saltato,
+ * oppure fallisce se {@code BEGRAPE_REQUIRE_ANVIL=true} (CI).
  * Le chiavi sono derivate a runtime dal mnemonico pubblico di Anvil: nessuna chiave nel sorgente.
  */
 public final class AnvilNode implements AutoCloseable {
@@ -52,13 +53,22 @@ public final class AnvilNode implements AutoCloseable {
                 }
             }
             p.destroyForcibly();
-            Assumptions.abort("anvil non si è avviato entro 15 s");
+            unavailable("anvil non si è avviato entro 15 s");
         } catch (IOException e) {
-            Assumptions.abort("Né BEGRAPE_NODE_URL né il comando anvil sono disponibili: test con blockchain saltato");
+            unavailable("Né BEGRAPE_NODE_URL né il comando anvil sono disponibili");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
         throw new IllegalStateException("non raggiungibile");
+    }
+
+    /** Salta il test in corso, oppure lo fa fallire se {@code BEGRAPE_REQUIRE_ANVIL=true}. */
+    public static void unavailable(String cause) {
+        if (Boolean.parseBoolean(System.getenv("BEGRAPE_REQUIRE_ANVIL"))) {
+            throw new IllegalStateException(cause + ", ma BEGRAPE_REQUIRE_ANVIL=true vieta di saltare il test. "
+                    + "Azione: installare Foundry, che contiene anvil, oppure togliere la variabile");
+        }
+        Assumptions.abort(cause + ": test con blockchain saltato");
     }
 
     public String url() {
