@@ -69,4 +69,30 @@ class RescanServiceTest {
         assertThatThrownBy(() -> new RescanService(registry, new FakeScanner().absent(), s -> { }).run())
                 .isInstanceOf(BeGrapeException.class).hasMessageContaining("Azione:");
     }
+
+    @Test
+    @Tag("rf-14_01")
+    @Tag("rf-08_10")
+    @DisplayName("rf-14_01 rf-08_10 la riscansione non riattiva una vulnerabilità ritirata e non emette alert")
+    void rescanDoesNotReactivateWithdrawn() {
+        registerChain();
+        registry.asAccount(REPORTER);
+        var reporting = new ReportingService(registry);
+        reporting.report(C, "CVE-2", Severity.HIGH);
+        reporting.withdraw(C, "CVE-2");
+        int alertsBefore = registry.emittedAlerts().size();
+        FakeScanner scanner = new FakeScanner().with(C, "CVE-2", Severity.HIGH).with(D, "CVE-1", Severity.CRITICAL);
+        var summary = new RescanService(registry, scanner, s -> { }).run();
+        assertThat(summary.newReports()).isEqualTo(1);
+        assertThat(summary.alreadyPresent()).isEqualTo(1);
+        assertThat(summary.errors()).isZero();
+        assertThat(registry.isActivelyReported(C, "CVE-2")).isFalse();
+        assertThat(registry.reports(C)).singleElement().satisfies(r -> assertThat(r.withdrawn()).isTrue());
+        assertThat(registry.isActivelyReported(D, "CVE-1")).isTrue();
+        // CVE-1 su D si propaga a D, C, B, A (4 alert); nessun nuovo alert per CVE-2.
+        var alerts = registry.emittedAlerts();
+        assertThat(alerts.subList(alertsBefore, alerts.size()))
+                .hasSize(4)
+                .allSatisfy(a -> assertThat(a.vulnerabilityId()).isEqualTo("CVE-1"));
+    }
 }

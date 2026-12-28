@@ -409,6 +409,26 @@ class VerificationFlowTest {
     }
 
     @Test
+    @Tag("rf-08_08")
+    @Tag("rf-08_10")
+    @DisplayName("rf-08_08 rf-08_10 verify con segnalatore non riattiva una vulnerabilità ritirata")
+    void verifyDoesNotReactivateWithdrawn() {
+        registry.asAccount(REGISTRANT).register(RegistrationRequest.dependency(LOG, "", List.of()));
+        registry.asAccount(REGISTRANT).register(RegistrationRequest.dependency(B, "", List.of()));
+        registry.asAccount(REPORTER).report(LOG, "CVE-2021-44228", Severity.CRITICAL);
+        registry.withdraw(LOG, "CVE-2021-44228");
+        int alertsBefore = registry.emittedAlerts().size();
+        scanner.with(LOG, "CVE-2021-44228", Severity.CRITICAL).with(B, "CVE-NEW", Severity.HIGH);
+        run(config(Severity.HIGH, true, Optional.empty(), Optional.of(REPORTER_KEY)), sbom(APP));
+        assertThat(registry.isActivelyReported(LOG, "CVE-2021-44228")).isFalse();
+        assertThat(registry.reports(LOG)).singleElement().satisfies(r -> assertThat(r.withdrawn()).isTrue());
+        assertThat(registry.isActivelyReported(B, "CVE-NEW")).isTrue();
+        assertThat(registry.emittedAlerts()).hasSize(alertsBefore + 1);
+        assertThat(warnings).noneMatch(w -> w.contains("Segnalazione"));
+        assertThat(info).contains("BeGrape: segnalate al registro 1 vulnerabilità");
+    }
+
+    @Test
     @Tag("rf-06_10")
     @DisplayName("rf-06_10 progetto SNAPSHOT: non registrato")
     void snapshot() {

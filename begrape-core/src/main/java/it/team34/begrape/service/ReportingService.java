@@ -103,6 +103,17 @@ public class ReportingService {
     }
 
     /**
+     * Dice se nel registro esiste già una segnalazione per il componente e la
+     * vulnerabilità indicati, indipendentemente dal fatto che sia attiva o ritirata.
+     */
+    public boolean hasReport(String purl, String vulnerabilityId) {
+        String canonicalPurl = Purl.canonicalize(purl);
+        String id = normalizeId(vulnerabilityId);
+        return registry.reports(canonicalPurl).stream()
+                .anyMatch(report -> report.vulnerabilityId().equals(id));
+    }
+
+    /**
      * Sottoscrive il listener agli alert dei soli purl indicati (rf-09_01).
      * Un insieme vuoto viene rifiutato: in un filtro sui log della blockchain
      * equivarrebbe a nessuna restrizione e consegnerebbe tutti gli alert.

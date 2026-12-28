@@ -52,7 +52,7 @@ public class RescanService {
                 ignored++;
             } else {
                 try {
-                    if (registry.isActivelyReported(purl, ReportingService.normalizeId(v.id()))) {
+                    if (reporting.hasReport(purl, v.id())) {
                         alreadyPresent++;
                     } else {
                         reporting.report(purl, v.id(), v.severity());
