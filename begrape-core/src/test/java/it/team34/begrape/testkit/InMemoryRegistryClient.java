@@ -274,10 +274,14 @@ public class InMemoryRegistryClient implements RegistryClient {
     @Override
     public synchronized void withdraw(String purl, String vulnerabilityId) {
         require(Role.REPORTER, "withdraw");
-        VulnerabilityReport r = find(purl, vulnerabilityId).filter(VulnerabilityReport::isActive)
+        // stesso ordine di BeGrapeLedger.withdraw: segnalazione assente, segnalatore diverso, già ritirata
+        VulnerabilityReport r = find(purl, vulnerabilityId)
                 .orElseThrow(() -> new ReportNotActiveException(purl, vulnerabilityId));
         if (!r.reporter().equals(account)) {
             throw new UnauthorizedAccountException(account, "non è il segnalatore originale di " + vulnerabilityId);
+        }
+        if (!r.isActive()) {
+            throw new ReportNotActiveException(purl, vulnerabilityId);
         }
         List<VulnerabilityReport> list = reports.get(purl);
         list.set(list.indexOf(r), new VulnerabilityReport(vulnerabilityId, r.severity(), r.reporter(), r.reportedAt(),

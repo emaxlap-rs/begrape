@@ -16,6 +16,9 @@ import org.apache.maven.project.MavenProject;
 import org.apache.maven.project.ProjectBuilder;
 import org.apache.maven.project.ProjectBuildingException;
 import org.apache.maven.project.ProjectBuildingResult;
+import org.cyclonedx.model.Bom;
+import org.cyclonedx.model.Component;
+import org.cyclonedx.parsers.JsonParser;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.eclipse.aether.RepositorySystem;
 import org.eclipse.aether.RepositorySystemSession;
@@ -135,6 +138,52 @@ class VerifyMojoTest {
         assertThat(doc.licenseOf(SbomGeneratorTest.CORE)).isEqualTo("Apache-2.0");
         assertThat(doc.licenseOf(SbomGeneratorTest.API)).isEqualTo("NOASSERTION");
         assertThat(doc.licenseOf(SbomGeneratorTest.LIB)).isEqualTo("BSD-3-Clause");
+    }
+
+    @Test
+    @Tag("rf-01_01")
+    @Tag("rf-06_01")
+    @DisplayName("rf-06_01 bom.json riporta separatamente tutte le licenze del progetto e delle dipendenze")
+    void writesAllLicenses() throws Exception {
+        VerifyMojo m = mojo();
+        m.failIfRegistryUnreachable = false;
+        m.project.setLicenses(SbomGeneratorTest.licenses(" ", "MIT", " Apache-2.0 "));
+        when(m.projectBuilder.build(any(Artifact.class), anyBoolean(), any())).thenAnswer(inv -> {
+            Model model = new Model();
+            model.setLicenses(switch (((Artifact) inv.getArgument(0)).getArtifactId()) {
+                case "log4j-core" -> SbomGeneratorTest.licenses("EPL-2.0", "GPL-2.0-only", "BSD-3-Clause");
+                case "log4j-api" -> SbomGeneratorTest.licenses(null, "", "  ");
+                default -> List.of();
+            });
+            ProjectBuildingResult result = mock(ProjectBuildingResult.class);
+            when(result.getProject()).thenReturn(new MavenProject(model));
+            return result;
+        });
+        m.execute();
+
+        byte[] bytes = Files.readAllBytes(dir.resolve("target/begrape/bom.json"));
+        Bom bom = new JsonParser().parse(bytes);
+        assertThat(licenseNames(bom.getMetadata().getComponent())).containsExactly("MIT", "Apache-2.0");
+        assertThat(licenseNames(component(bom, SbomGeneratorTest.CORE)))
+                .containsExactly("EPL-2.0", "GPL-2.0-only", "BSD-3-Clause");
+        assertThat(licenseNames(component(bom, SbomGeneratorTest.API))).isEmpty();
+
+        SbomDocument doc = new SbomReader(s -> { }).read(bytes);
+        assertThat(doc.licenseOf(SbomGeneratorTest.APP)).isEqualTo("MIT; Apache-2.0");
+        assertThat(doc.licenseOf(SbomGeneratorTest.CORE)).isEqualTo("EPL-2.0; GPL-2.0-only; BSD-3-Clause");
+        assertThat(doc.licenseOf(SbomGeneratorTest.API)).isEqualTo("NOASSERTION");
+        assertThat(doc.licenseOf(SbomGeneratorTest.LIB)).isEqualTo("NOASSERTION");
+    }
+
+    private static Component component(Bom bom, String purl) {
+        return bom.getComponents().stream().filter(c -> purl.equals(c.getPurl())).findFirst().orElseThrow();
+    }
+
+    /** Una voce per ogni licenza presente nel JSON: i nomi uniti in un'unica voce farebbero fallire il confronto. */
+    private static List<String> licenseNames(Component c) {
+        return c.getLicenses() == null || c.getLicenses().getItems() == null ? List.of()
+                : c.getLicenses().getItems().stream().map(item -> item.getLicense().getId() != null
+                        ? item.getLicense().getId() : item.getLicense().getName()).toList();
     }
 
     @Test

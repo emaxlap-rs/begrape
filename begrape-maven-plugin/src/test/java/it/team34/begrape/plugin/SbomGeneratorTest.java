@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -161,5 +162,34 @@ class SbomGeneratorTest {
         assertThat(VerifyMojo.licenseName(List.of())).isEqualTo("NOASSERTION");
         assertThat(VerifyMojo.licenseName(null)).isEqualTo("NOASSERTION");
         assertThat(VerifyMojo.licenseName(List.of(new License()))).isEqualTo("NOASSERTION");
+    }
+
+    static List<License> licenses(String... names) {
+        return Arrays.stream(names).map(name -> {
+            License l = new License();
+            l.setName(name);
+            return l;
+        }).toList();
+    }
+
+    @Test
+    @Tag("rf-06_01")
+    @DisplayName("rf-06_01 tutte le licenze del POM vengono unite con \"; \" nell'ordine dichiarato")
+    void multipleLicenses() {
+        assertThat(VerifyMojo.licenseName(licenses("MIT", "Apache-2.0"))).isEqualTo("MIT; Apache-2.0");
+        assertThat(VerifyMojo.licenseName(licenses("GPL-2.0-only", "Apache-2.0", "MIT")))
+                .isEqualTo("GPL-2.0-only; Apache-2.0; MIT");
+        assertThat(VerifyMojo.licenseName(licenses("  MIT ", "\n\tApache License, Version 2.0\n")))
+                .isEqualTo("MIT; Apache License, Version 2.0");
+    }
+
+    @Test
+    @Tag("rf-06_01")
+    @DisplayName("rf-06_01 i nomi di licenza nulli, vuoti o di soli spazi vengono ignorati")
+    void blankLicenseNames() {
+        assertThat(VerifyMojo.licenseName(licenses(null, "MIT"))).isEqualTo("MIT");
+        assertThat(VerifyMojo.licenseName(licenses("", "MIT", "   ", "Apache-2.0", null)))
+                .isEqualTo("MIT; Apache-2.0");
+        assertThat(VerifyMojo.licenseName(licenses(null, "", " \t\n "))).isEqualTo("NOASSERTION");
     }
 }

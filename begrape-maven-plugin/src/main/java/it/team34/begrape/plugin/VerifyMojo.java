@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * {@code begrape:verify}: genera la SBOM CycloneDX 1.7, la confronta con il registro e con Grype e fa fallire la
@@ -159,7 +160,7 @@ public class VerifyMojo extends AbstractMojo {
         }
     }
 
-    /** Licenza dal POM dell'artefatto (con cache); NOASSERTION se assente o non leggibile. */
+    /** Licenze dal POM dell'artefatto (con cache); NOASSERTION se assenti o non leggibili. */
     String license(org.eclipse.aether.artifact.Artifact artifact) {
         Artifact projectArtifact = project.getArtifact();
         String type = SbomGenerator.artifactType(artifact);
@@ -191,11 +192,16 @@ public class VerifyMojo extends AbstractMojo {
         return value == null ? "" : value;
     }
 
+    /** Nomi non vuoti nell'ordine del POM, uniti con il separatore di SbomReader e SbomWriter; altrimenti NOASSERTION. */
     static String licenseName(List<License> licenses) {
-        if (licenses == null || licenses.isEmpty() || licenses.get(0).getName() == null
-                || licenses.get(0).getName().isBlank()) {
+        if (licenses == null) {
             return "NOASSERTION";
         }
-        return licenses.get(0).getName().trim();
+        String names = licenses.stream()
+                .map(License::getName)
+                .filter(name -> name != null && !name.isBlank())
+                .map(String::strip)
+                .collect(Collectors.joining("; "));
+        return names.isEmpty() ? "NOASSERTION" : names;
     }
 }
