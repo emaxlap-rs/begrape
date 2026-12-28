@@ -398,10 +398,17 @@ class ReportingServiceTest {
         service.report(D, "CVE-1", Severity.LOW);
 
         assertThat(registry.reports(D))
-                .singleElement()
-                .satisfies(report ->
-                        assertThat(report.reporter())
-                                .isEqualTo(OTHER_REPORTER));
+                .satisfiesExactly(
+                        old -> {
+                            assertThat(old.reporter()).isEqualTo(REPORTER);
+                            assertThat(old.withdrawnAt()).isPresent();
+                        },
+                        active -> {
+                            assertThat(active.reporter()).isEqualTo(OTHER_REPORTER);
+                            assertThat(active.isActive()).isTrue();
+                        });
+
+        assertThat(service.isActivelyReported(D, "CVE-1")).isTrue();
     }
 
     @Test
