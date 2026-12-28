@@ -35,6 +35,7 @@ import org.web3j.protocol.core.methods.request.Transaction;
 import org.web3j.protocol.core.methods.response.EthEstimateGas;
 import org.web3j.protocol.core.methods.response.Log;
 import org.web3j.protocol.core.methods.response.TransactionReceipt;
+import org.web3j.protocol.exceptions.ClientConnectionException;
 import org.web3j.protocol.exceptions.TransactionException;
 import org.web3j.protocol.http.HttpService;
 import org.web3j.tx.RawTransactionManager;
@@ -100,8 +101,9 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         this.url = nodeUrl;
         this.address = registryAddress;
         this.credentials = credentials;
+        // callTimeout copre l'intera richiesta: gli altri limiti ripartono a ogni byte ricevuto o inviato (rnf-06)
         OkHttpClient http = new OkHttpClient.Builder()
-                .connectTimeout(timeout).readTimeout(timeout).writeTimeout(timeout).build();
+                .callTimeout(timeout).connectTimeout(timeout).readTimeout(timeout).writeTimeout(timeout).build();
         this.executor = Executors.newScheduledThreadPool(2, r -> {
             Thread t = new Thread(r, "begrape-web3j");
             t.setDaemon(true);
@@ -157,8 +159,7 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         try {
             chainId = web3j.ethChainId().send().getChainId().longValueExact();
         } catch (IOException | RuntimeException e) {
-            networkVerified = false;
-            throw new RegistryUnreachableException(url, e);
+            throw unreachable(e);
         }
         if (chainId != CHAIN_ID_ANVIL) {
             networkVerified = false;
@@ -175,13 +176,18 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         checkChainId();
     }
 
+    /** Nodo irraggiungibile o che risponde con un errore HTTP: la rete va verificata di nuovo prima della prossima operazione. */
+    private RegistryUnreachableException unreachable(Exception cause) {
+        networkVerified = false;
+        return new RegistryUnreachableException(url, cause);
+    }
+
     private <T> T read(RemoteFunctionCall<T> call) {
         verifyNetwork();
         try {
             return call.send();
-        } catch (IOException e) {
-            networkVerified = false;
-            throw new RegistryUnreachableException(url, e);
+        } catch (IOException | ClientConnectionException e) {
+            throw unreachable(e);
         } catch (Exception e) {
             throw new BeGrapeException(
                     "Lettura dal registro " + address + " non riuscita: " + e.getMessage(),
@@ -224,9 +230,8 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
                 }
             }
             nextBlock = latest.add(BigInteger.ONE);
-        } catch (IOException e) {
-            networkVerified = false;
-            throw new RegistryUnreachableException(url, e);
+        } catch (IOException | ClientConnectionException e) {
+            throw unreachable(e);
         }
     }
 
@@ -343,9 +348,8 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
                 throw decoder.decode(revertData(response.getError()), tx.getFrom());
             }
             return response.getAmountUsed();
-        } catch (IOException e) {
-            networkVerified = false;
-            throw new RegistryUnreachableException(url, e);
+        } catch (IOException | ClientConnectionException e) {
+            throw unreachable(e);
         }
     }
 
@@ -372,9 +376,8 @@ public class Web3jRegistryClient implements RegistryClient, AutoCloseable {
         gas.set(estimate);
         try {
             return call.send();
-        } catch (IOException e) {
-            networkVerified = false;
-            throw new RegistryUnreachableException(url, e);
+        } catch (IOException | ClientConnectionException e) {
+            throw unreachable(e);
         } catch (TransactionException e) {
             throw new BeGrapeException("La transazione " + operation + " è fallita: " + e.getMessage(),
                     "ripetere l'operazione; se persiste controllare lo stato del registro con le funzioni di lettura", e);
