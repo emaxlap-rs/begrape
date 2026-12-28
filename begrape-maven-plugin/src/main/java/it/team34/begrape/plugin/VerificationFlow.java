@@ -162,7 +162,7 @@ public class VerificationFlow {
         }
     }
 
-    /** Segnala le vulnerabilità non ancora attive dei componenti registrati; ogni errore riguarda solo la sua segnalazione. */
+    /** Segnala le vulnerabilità non ancora presenti (né attive né ritirate) dei componenti registrati; ogni errore riguarda solo la sua segnalazione. */
     private void report(RegistryClient reader, RegistryClient reporter, List<Vulnerability> found) {
         var service = new ReportingService(reporter);
         Set<String> reported = new LinkedHashSet<>();
@@ -171,7 +171,7 @@ public class VerificationFlow {
                 continue;
             }
             attempt("Segnalazione di " + v.id() + " su " + v.purl(), () -> {
-                if (reader.component(Purl.canonicalize(v.purl())).isPresent() && !service.isActivelyReported(v.purl(), v.id())) {
+                if (reader.component(Purl.canonicalize(v.purl())).isPresent() && !service.hasReport(v.purl(), v.id())) {
                     service.report(v.purl(), v.id(), v.severity());
                     reported.add(v.id() + " su " + v.purl());
                 }

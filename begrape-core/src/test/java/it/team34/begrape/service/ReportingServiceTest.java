@@ -274,6 +274,18 @@ class ReportingServiceTest {
     }
 
     @Test
+    @Tag("rf-08_10")
+    @DisplayName("hasReport restituisce true anche per una segnalazione ritirata, normalizzando PURL e id")
+    void hasReportIncludesWithdrawn() {
+        assertThat(service.hasReport(D, "CVE-1")).isFalse();
+        service.report(D, "CVE-1", Severity.HIGH);
+        assertThat(service.hasReport(" " + D + " ", " cve-1 ")).isTrue();
+        service.withdraw(D, "CVE-1");
+        assertThat(service.isActivelyReported(D, "CVE-1")).isFalse();
+        assertThat(service.hasReport(" " + D + " ", " cve-1 ")).isTrue();
+    }
+
+    @Test
     @Tag("rf-08_01")
     @DisplayName("La segnalazione su un componente non registrato viene rifiutata")
     void unregisteredComponent() {
