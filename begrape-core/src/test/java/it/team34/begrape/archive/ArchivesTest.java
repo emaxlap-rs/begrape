@@ -273,12 +273,13 @@ class ArchivesTest {
     void fileSystem() throws IOException {
         var a = new FileSystemArchive(dir.resolve("archive"));
         String ref = a.store("sbom".getBytes());
-        assertThat(ref).startsWith("file:").endsWith(Sha256.sha256("sbom".getBytes()) + ".json");
+        String name = Sha256.sha256("sbom".getBytes()) + ".json";
+        assertThat(ref).isEqualTo("file:" + name);
         assertThat(a.retrieve(ref)).isEqualTo("sbom".getBytes());
-        Files.write(Path.of(URI.create(ref)), "sbon".getBytes());
+        Files.write(dir.resolve("archive").resolve(name), "sbon".getBytes());
         assertThat(Sha256.sha256(a.retrieve(ref))).isNotEqualTo(Sha256.sha256("sbom".getBytes()));
         assertThatThrownBy(() -> a.retrieve("ipfs://x")).isInstanceOf(BeGrapeException.class);
-        assertThatThrownBy(() -> a.retrieve(dir.resolve("manca.json").toUri().toString()))
+        assertThatThrownBy(() -> a.retrieve("file:" + "0".repeat(64) + ".json"))
                 .isInstanceOf(ArchiveUnreachableException.class);
         Files.writeString(dir.resolve("file"), "");
         assertThatThrownBy(() -> new FileSystemArchive(dir.resolve("file")).store("x".getBytes()))
@@ -287,13 +288,36 @@ class ArchivesTest {
 
     @Test
     @Tag("rf-06_05")
-    @DisplayName("rf-06_05 file system: file mancante o riferimento non valido, causa e azione sul file locale")
+    @DisplayName("rf-06_05 file system: file mancante o altra cartella, causa e azione sull'archivio locale")
     void fileSystemRetrieveError() {
-        var a = new FileSystemArchive(dir);
-        String missing = dir.resolve("manca.json").toUri().toString();
-        for (String ref : new String[]{missing, "file:relativo.json"}) {
-            assertLocalError(() -> a.retrieve(ref), "Impossibile leggere il file dell'archivio locale " + ref,
-                    "il file esista", "permessi di lettura");
+        String ref = new FileSystemArchive(dir.resolve("archive")).store("sbom".getBytes());
+        Path other = dir.resolve("other");
+        assertLocalError(() -> new FileSystemArchive(other).retrieve(ref),
+                "Impossibile leggere " + ref + " nella cartella dell'archivio locale " + other,
+                "usata per la registrazione", "il file esista", "permessi di lettura");
+    }
+
+    @Test
+    @Tag("rnf-28")
+    @DisplayName("rnf-28 file system: il riferimento non contiene il percorso dell'archivio")
+    void fileSystemReferenceWithoutPath() {
+        Path directory = dir.resolve("home").resolve("mario.rossi").resolve("archive");
+        String ref = new FileSystemArchive(directory).store("sbom".getBytes());
+        assertThat(ref).matches("file:[0-9a-f]{64}\\.json").doesNotContain("mario.rossi", "/", "\\");
+    }
+
+    @Test
+    @Tag("rnf-28")
+    @DisplayName("rnf-28 file system: un riferimento con un percorso è rifiutato e non fa uscire dalla cartella")
+    void fileSystemRejectsPaths() throws IOException {
+        var a = new FileSystemArchive(dir.resolve("archive"));
+        String name = a.store("sbom".getBytes()).substring("file:".length());
+        Path outside = Files.writeString(dir.resolve("altro.json"), "{}");
+        for (String ref : new String[]{outside.toUri().toString(), "file:../altro.json", "file:/home/utente/x.json",
+                "file:relativo.json", "file:./" + name, "file:" + name.toUpperCase(),
+                "file:" + name.replace(".json", "").toUpperCase() + ".json", "file:" + name + ".bak", "file:"}) {
+            assertThatThrownBy(() -> a.retrieve(ref)).as(ref).isInstanceOf(BeGrapeException.class)
+                    .hasMessageContaining("non è valido per l'archivio locale").hasMessageContaining("Azione:");
         }
     }
 
