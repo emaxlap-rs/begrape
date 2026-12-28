@@ -1,5 +1,6 @@
 package it.team34.begrape.service;
 
+import it.team34.begrape.archive.FileSystemArchive;
 import it.team34.begrape.errors.ArchiveUnreachableException;
 import it.team34.begrape.errors.BeGrapeException;
 import it.team34.begrape.errors.ComponentAlreadyRegisteredException;
@@ -7,6 +8,7 @@ import it.team34.begrape.errors.DependencyNotRegisteredException;
 import it.team34.begrape.errors.InvalidPurlException;
 import it.team34.begrape.errors.InvalidSbomException;
 import it.team34.begrape.errors.UnauthorizedAccountException;
+import it.team34.begrape.interfaces.SbomArchive;
 import it.team34.begrape.sbom.Sha256;
 import it.team34.begrape.testkit.InMemoryArchive;
 import it.team34.begrape.testkit.InMemoryRegistryClient;
@@ -16,8 +18,10 @@ import it.team34.begrape.types.SbomDocument;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +40,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class RegistrationServiceTest {
 
     private static final byte[] FILE = "{\"bomFormat\":\"CycloneDX\"}".getBytes(StandardCharsets.UTF_8);
+
+    @TempDir
+    Path dir;
 
     private final List<String> warnings = new ArrayList<>();
     private final InMemoryArchive archive = new InMemoryArchive();
@@ -80,6 +87,53 @@ class RegistrationServiceTest {
         assertThat(a.sbomRef()).isPresent().isEqualTo(outcome.projectRef());
         assertThat(archive.retrieve(a.sbomRef().orElseThrow())).isEqualTo(FILE);
         assertThat(a.dependencies()).containsExactly(B);
+    }
+
+    @Test
+    @Tag("rnf-28")
+    @DisplayName("rnf-28 con l'archivio su file system il registro non contiene il percorso della cartella")
+    void projectReferenceWithoutLocalPath() {
+        var local = new RegistrationService(registry, new FileSystemArchive(dir), warnings::add);
+        var outcome = local.registerSbom(chain(), Optional.of(FILE));
+        assertThat(registry.component(A).orElseThrow().sbomRef()).isEqualTo(outcome.projectRef())
+                .contains("file:" + Sha256.sha256(FILE) + ".json");
+    }
+
+    @Test
+    @Tag("rnf-28")
+    @DisplayName("rnf-28 la registrazione singola rifiuta un riferimento con un percorso locale, senza riportarlo")
+    void rejectsLocalPath() {
+        String hash = Sha256.sha256(FILE);
+        for (String ref : List.of("file:/home/utente/x.json", "file:///home/utente/" + hash + ".json", "FILE:/home/utente/x.json",
+                "file:../utente.json")) {
+            assertThatThrownBy(() -> service.register(new RegistrationRequest(D, "MIT", Optional.of(hash), Optional.of(ref), List.of())))
+                    .as(ref).isInstanceOf(BeGrapeException.class)
+                    .hasMessageContaining("percorso locale").hasMessageContaining("Azione:").hasMessageNotContaining("utente");
+        }
+        assertThat(registry.componentCount()).isZero();
+        service.register(new RegistrationRequest(D, "MIT", Optional.of(hash), Optional.of("file:" + hash + ".json"), List.of()));
+        assertThat(registry.component(D).orElseThrow().sbomRef()).contains("file:" + hash + ".json");
+    }
+
+    @Test
+    @Tag("rnf-28")
+    @DisplayName("rnf-28 se un archivio esterno restituisce un percorso locale non si registra nulla")
+    void externalArchiveWithLocalPath() {
+        var external = new SbomArchive() {
+            @Override
+            public String store(byte[] sbom) {
+                return "file:///home/utente/sbom.json";
+            }
+
+            @Override
+            public byte[] retrieve(String sbomRef) {
+                return FILE;
+            }
+        };
+        assertThatThrownBy(() -> new RegistrationService(registry, external, warnings::add).registerSbom(chain(), Optional.of(FILE)))
+                .isInstanceOf(BeGrapeException.class)
+                .hasMessageContaining("percorso locale").hasMessageContaining("Azione:").hasMessageNotContaining("utente");
+        assertThat(registry.componentCount()).isZero();
     }
 
     @Test

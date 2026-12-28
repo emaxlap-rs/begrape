@@ -30,7 +30,6 @@ import java.lang.reflect.Proxy;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -518,7 +517,7 @@ class BeGrapeCliTest {
             assertOutput(runReal("status", D), "INTEGRO", "  GHSA-abcd high diretta da " + D + " percorso: " + D + " (ritirata)");
 
             assertOutput(runReal("verify", A), "CONFORME hash coincidente");
-            Path file = Path.of(URI.create(sbomRef));
+            Path file = dir.resolve(sbomRef.substring("file:".length()));
             byte[] content = Files.readAllBytes(file);
             content[0] ^= 1;
             Files.write(file, content);
