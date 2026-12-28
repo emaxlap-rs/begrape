@@ -125,7 +125,7 @@ class DaemonConfigurationTest {
                 "purl.watched=" + A + "\nchannel=sms\n", "sms",
                 "purl.watched=" + A + "\nchannel=webhook\n", "webhook.url",
                 "purl.watched=" + A + "\nchannel=webhook\nwebhook.url=https://h/con spazio\n", "webhook.url",
-                "purl.watched=" + A + "\nregistryAddress=0x123\n", "0x123",
+                "purl.watched=" + A + "\nregistryAddress=0x123\n", "registryAddress",
                 "purl.watched=" + A + "\ntimeoutSeconds=molti\n", "timeoutSeconds",
                 "purl.watched=" + A + "\ntimeoutSeconds=0\n", "timeoutSeconds",
                 "purl.watched=" + A + "\nwebhook.timeoutSeconds=-1\n", "webhook.timeoutSeconds");
@@ -133,6 +133,19 @@ class DaemonConfigurationTest {
                 .isInstanceOf(BeGrapeException.class).hasMessageContaining(cause).hasMessageContaining("Azione:"));
         assertThatThrownBy(() -> DaemonConfiguration.read(dir.resolve("missing"), Map.of()))
                 .isInstanceOf(BeGrapeException.class).hasMessageContaining("--config");
+    }
+
+    @Test
+    @Tag("rnf-10")
+    @Tag("rnf-16")
+    @DisplayName("rnf-10 rnf-16 Un indirizzo del registro non valido, da file o da ambiente, non compare nel messaggio")
+    void invalidAddressIsNotShown() {
+        String truncatedKey = "0x" + "4d".repeat(31);
+        String purls = "purl.watched=" + A + "\n";
+        assertThatThrownBy(() -> read(purls + "registryAddress=" + truncatedKey + "\n"))
+                .isInstanceOf(BeGrapeException.class).hasMessageContaining("Azione:").hasMessageNotContaining("4d4d");
+        assertThatThrownBy(() -> read(purls, Map.of("BEGRAPE_REGISTRY_ADDRESS", "0x" + "4d".repeat(32))))
+                .isInstanceOf(BeGrapeException.class).hasMessageContaining("Azione:").hasMessageNotContaining("4d4d");
     }
 
     @Test

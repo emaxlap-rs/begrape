@@ -8,7 +8,7 @@ import java.io.PrintStream;
 
 /**
  * Inoltra al canale configurato gli alert ricevuti dalla sottoscrizione (rf-09_03). {@code onAlert} gira nel thread
- * di polling di web3j; un errore del canale si scrive su stderr, insieme all'alert, e non ferma il demone.
+ * che interroga il nodo; un errore del canale si scrive su stderr, insieme all'alert, e non ferma il demone.
  */
 public class NotificationDaemon implements AlertListener {
 
@@ -25,7 +25,7 @@ public class NotificationDaemon implements AlertListener {
         try {
             channel.send(alert);
         } catch (RuntimeException e) {
-            // Anche gli errori imprevisti: se uscissero da qui, web3j chiuderebbe la sottoscrizione.
+            // Anche gli errori imprevisti: su stderr deve restare traccia di ogni alert non inoltrato.
             errors.println(alert + " non inoltrato: " + (e instanceof BeGrapeException ? e.getMessage() : e));
         }
     }
