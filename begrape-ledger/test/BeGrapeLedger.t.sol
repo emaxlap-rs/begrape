@@ -14,7 +14,6 @@ contract BeGrapeLedgerTest is Test {
     address stranger = makeAddr("stranger");
 
     bytes32 constant CVE = bytes32("CVE-2021-44228");
-    bytes32 constant ALERT_SIG = keccak256("Alert(bytes32,bytes32)");
 
     function setUp() public {
         ledger = new BeGrapeLedger();
@@ -68,7 +67,7 @@ contract BeGrapeLedgerTest is Test {
     function _alertsOf(Vm.Log[] memory logs) internal pure returns (bytes32[] memory out, uint256 n) {
         out = new bytes32[](logs.length);
         for (uint256 i = 0; i < logs.length; i++) {
-            if (logs[i].topics[0] == ALERT_SIG) out[n++] = logs[i].topics[1];
+            if (logs[i].topics[0] == BeGrapeLedger.Alert.selector) out[n++] = logs[i].topics[1];
         }
     }
 
@@ -212,7 +211,12 @@ contract BeGrapeLedgerTest is Test {
     }
 
     function test_rf_12_03_writesAssociatedWithAccount() public {
+        vm.warp(1_700_000_000);
         bytes32 id = _reg("pkg:maven/x/a@1", _none());
+        (address r, uint40 at, ) = ledger.getComponent(id);
+        assertEq(r, registrant);
+        assertEq(at, 1_700_000_000);
+
         vm.warp(1_800_000_000);
         vm.expectEmit(true, true, true, true);
         emit BeGrapeLedger.VulnerabilityReported(id, CVE, reporter, BeGrapeLedger.Severity.Low, "pkg:maven/x/a@1");
@@ -221,6 +225,13 @@ contract BeGrapeLedgerTest is Test {
         BeGrapeLedger.Vulnerability[] memory v = ledger.getVulnerabilities(id);
         assertEq(v[0].reporter, reporter);
         assertEq(v[0].reportedAt, 1_800_000_000);
+
+        vm.warp(1_900_000_000);
+        vm.expectEmit(true, true, true, true);
+        emit BeGrapeLedger.VulnerabilityWithdrawn(id, CVE, reporter);
+        vm.prank(reporter);
+        ledger.withdraw("pkg:maven/x/a@1", CVE);
+        assertEq(ledger.getVulnerabilities(id)[0].withdrawnAt, 1_900_000_000);
     }
 
     function test_rf_13_04_deployerIsAdministrator() public view {
@@ -350,6 +361,28 @@ contract BeGrapeLedgerTest is Test {
         assertEq(got[3], a);
     }
 
+    function test_rf_08_04_alertCarriesPurlsIdAndSeverity() public {
+        (, , bytes32 c, bytes32 d) = _chain();
+        vm.recordLogs();
+        vm.prank(reporter);
+        ledger.report("pkg:maven/x/d@1.0.0", CVE, BeGrapeLedger.Severity.High);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        // logs[0] è VulnerabilityReported; seguono il componente segnalato e il primo colpito
+        _assertAlert(logs[1], d, "pkg:maven/x/d@1.0.0");
+        _assertAlert(logs[2], c, "pkg:maven/x/c@1.0.0");
+    }
+
+    function _assertAlert(Vm.Log memory log, bytes32 id, string memory purl) internal pure {
+        assertEq(log.topics[0], BeGrapeLedger.Alert.selector);
+        assertEq(log.topics[1], id);
+        assertEq(log.topics[2], CVE);
+        (string memory component, string memory origin, BeGrapeLedger.Severity severity) =
+            abi.decode(log.data, (string, string, BeGrapeLedger.Severity));
+        assertEq(component, purl);
+        assertEq(origin, "pkg:maven/x/d@1.0.0");
+        assertEq(uint8(severity), uint8(BeGrapeLedger.Severity.High));
+    }
+
     function test_rf_08_05_diamondEmitsOneAlertPerNode() public {
         bytes32 d = _reg("pkg:maven/x/d@1", _none());
         bytes32 b = _reg("pkg:maven/x/b@1", _one(d));
@@ -397,14 +430,28 @@ contract BeGrapeLedgerTest is Test {
         vm.expectRevert(abi.encodeWithSelector(BeGrapeLedger.AlreadyWithdrawn.selector, id, CVE));
         ledger.withdraw("pkg:maven/x/a@1", CVE);
 
-        // segnalare di nuovo riattiva la voce con il nuovo segnalatore
+        // segnalare di nuovo aggiunge una voce: quella ritirata resta consultabile
+        vm.warp(6000);
         vm.prank(reporter2);
         ledger.report("pkg:maven/x/a@1", CVE, BeGrapeLedger.Severity.Low);
         v = ledger.getVulnerabilities(id);
-        assertEq(v.length, 1);
-        assertEq(v[0].reporter, reporter2);
-        assertFalse(v[0].withdrawn);
+        assertEq(v.length, 2);
+        assertEq(v[0].reporter, reporter);
+        assertTrue(v[0].withdrawn);
+        assertEq(v[0].withdrawnAt, 5000);
+        assertEq(v[1].reporter, reporter2);
+        assertEq(v[1].reportedAt, 6000);
+        assertFalse(v[1].withdrawn);
         assertTrue(ledger.isReported(id, CVE));
+
+        // l'indice punta all'ultima voce: niente doppioni, e il ritiro tocca solo quella
+        vm.prank(reporter);
+        vm.expectRevert(abi.encodeWithSelector(BeGrapeLedger.AlreadyReported.selector, id, CVE));
+        ledger.report("pkg:maven/x/a@1", CVE, BeGrapeLedger.Severity.Low);
+        vm.prank(reporter2);
+        ledger.withdraw("pkg:maven/x/a@1", CVE);
+        assertFalse(ledger.isReported(id, CVE));
+        assertEq(ledger.getVulnerabilities(id)[0].withdrawnAt, 5000);
     }
 
     function test_rf_08_10_withdrawingUnreportedVulnerabilityRejected() public {

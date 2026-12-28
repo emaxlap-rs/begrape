@@ -37,23 +37,26 @@ cat <<'CODA'
 ## Commento
 
 - **Registrazione** cresce in modo lineare con componenti e archi. La stima usata dalla libreria per formare i lotti
-  (53.000 + 91.000 × dipendenze per componente) resta sempre **sopra** il valore misurato (catena da 200: stima
-  28,7 M, misura 24,3 M; dag da 200: stima 60 M, misura 39,4 M), quindi i lotti formati con la stima non superano
+  (145.000 + 91.000 × dipendenze per componente) resta sempre **sopra** il valore misurato (catena da 200: stima
+  47,1 M, misura 37,7 M; dag da 200: stima 78,4 M, misura 52,8 M), quindi i lotti formati con la stima non superano
   la soglia di 15 M; il limite della transazione si prende comunque da `eth_estimateGas` × 1,2.
-- Un **lotto unico** oltre i 30 M del limite di blocco (dag da 200) non sarebbe inviabile: la libreria divide in lotti
-  sotto i 15 M e al più 50 componenti. Spezzare in lotti costa pochissimo in più (stessa scrittura, qualche accesso a
-  freddo e una transazione in più).
+- Un **lotto unico** oltre i 30 M del limite di blocco (catena e dag da 200) non sarebbe inviabile: la libreria divide
+  in lotti sotto i 15 M e al più 50 componenti. Spezzare in lotti costa pochissimo in più (stessa scrittura, qualche
+  accesso a freddo e una transazione in più).
 - **Interrogazione**: costo proporzionale ai nodi della chiusura (circa 5.700 gas per nodo nella catena, circa 8.400–9.700 nel dag); è gratuito per chi
   legge, perché le `view` non vanno sulla catena. Nel dag la chiusura della cima contiene solo i nodi raggiungibili.
-- **Propagazione**: lineare nel numero di dipendenti transitivi (circa 8.000–13.000 gas per alert), con un solo
-  evento per componente anche nel dag con molti percorsi. Con 200 componenti resta sotto i 3 M: la propagazione in
-  un'unica transazione regge ordini di grandezza in più rispetto ai grafi del prototipo.
-- **Confronto con il gruppo**: il rapporto tra lotto unico e transazioni singole è coerente (gruppo 0,71; qui 0,79,
-  con il costo intrinseco già incluso da `isolate = true`). Il divario assoluto (circa 3,8–3,9 M su 100 archi) è
-  riconducibile soprattutto agli archi inversi `dependents` (`d.dependents.push(id)` in `BeGrapeLedger.sol`: nel caso a
-  stella ogni nuovo arco porta `dependents.length` da `0` a `1` e scrive il primo elemento, cioè due scritture in
-  storage da zero a non-zero per arco); incidono in misura minore i campi extra nell'evento (`license`, `sbomRef`) e i
-  purl più lunghi del benchmark.
+- **Propagazione**: lineare nel numero di dipendenti transitivi (circa 18.000–23.000 gas per alert con 100 e 200
+  componenti), con un solo evento per componente anche nel dag con molti percorsi. Ogni evento contiene i purl del
+  componente e dell'origine e la gravità (`rf-08_04`). Con 200 componenti servono al più 4,5 M; una prova a parte sul
+  dag da 1000 dà 23,0 M. La transazione si invia con la stima × 1,2: il limite di blocco di 30 M si raggiunge quindi
+  con una stima di 25 M, cioè poco sotto i 1.100 componenti colpiti.
+- **Confronto con il gruppo**: il lotto unico costa meno delle transazioni singole in entrambe le misure (rapporto:
+  gruppo 0,71; qui 0,86, con il costo intrinseco già incluso da `isolate = true`). Il divario assoluto è di circa
+  10,6 M. Circa 6,8 M vengono dal purl in storage (67.000 gas per componente), che serve all'evento `Alert` e pesa allo stesso modo
+  nei due casi. Il resto (circa 3,8–3,9 M su 100 archi) è riconducibile soprattutto agli archi inversi `dependents`
+  (`d.dependents.push(id)` in `BeGrapeLedger.sol`: nel caso a stella ogni nuovo arco porta `dependents.length` da `0` a
+  `1` e scrive il primo elemento, cioè due scritture in storage da zero a non-zero per arco); incidono in misura minore
+  i campi extra nell'evento (`license`, `sbomRef`) e i purl più lunghi del benchmark.
 CODA
 } >"$MD"
 echo "scritto $MD"

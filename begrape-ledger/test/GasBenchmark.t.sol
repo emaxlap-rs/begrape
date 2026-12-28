@@ -133,7 +133,7 @@ contract GasBenchmark is Test {
         gas = vm.lastFrameGas().gasTotalUsed;
         Vm.Log[] memory logs = vm.getRecordedLogs();
         for (uint256 i = 0; i < logs.length; i++) {
-            if (logs[i].topics[0] == keccak256("Alert(bytes32,bytes32)")) alerts++;
+            if (logs[i].topics[0] == BeGrapeLedger.Alert.selector) alerts++;
         }
     }
 

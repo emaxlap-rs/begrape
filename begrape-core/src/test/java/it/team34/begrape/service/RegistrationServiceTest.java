@@ -234,8 +234,8 @@ class RegistrationServiceTest {
         List<String> many = IntStream.range(0, 40).mapToObj(i -> "pkg:maven/x/d" + i + "@1").toList();
         List<RegistrationRequest> heavy = IntStream.range(0, 10)
                 .mapToObj(i -> RegistrationRequest.dependency("pkg:maven/x/p" + i + "@1", "", many)).toList();
-        // 53k + 91k × 40 = 3.693.000 → 4 per lotto
-        assertThat(RegistrationService.batches(heavy)).extracting(List::size).containsExactly(4, 4, 2);
+        // 145k + 91k × 40 = 3.785.000 → 3 per lotto
+        assertThat(RegistrationService.batches(heavy)).extracting(List::size).containsExactly(3, 3, 3, 1);
         assertThat(RegistrationService.batches(List.of())).isEmpty();
     }
 
