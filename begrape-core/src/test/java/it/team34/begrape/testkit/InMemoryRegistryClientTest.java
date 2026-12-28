@@ -8,6 +8,7 @@ import it.team34.begrape.errors.ArchiveUnreachableException;
 import it.team34.begrape.errors.ComponentAlreadyRegisteredException;
 import it.team34.begrape.errors.DependencyNotRegisteredException;
 import it.team34.begrape.errors.MissingCredentialsException;
+import it.team34.begrape.errors.ReportNotActiveException;
 import it.team34.begrape.errors.UnauthorizedAccountException;
 import it.team34.begrape.errors.VulnerabilityAlreadyReportedException;
 import org.junit.jupiter.api.DisplayName;
@@ -89,6 +90,32 @@ class InMemoryRegistryClientTest {
         registry.asAccount(REPORTER).report("pkg:maven/x/a@1", "CVE-1", Severity.HIGH);
         assertThatThrownBy(() -> registry.asAccount(OTHER_REPORTER).withdraw("pkg:maven/x/a@1", "CVE-1"))
                 .isInstanceOf(UnauthorizedAccountException.class);
+    }
+
+    @Test
+    @Tag("rf-08_10")
+    @DisplayName("rf-08_10 un altro segnalatore non è autorizzato nemmeno su una segnalazione già ritirata")
+    void otherReporterRejectedOnWithdrawnReport() {
+        String purl = "pkg:maven/x/a@1";
+        registry.asAccount(REGISTRANT).register(req(purl));
+        registry.asAccount(REPORTER).report(purl, "CVE-1", Severity.HIGH);
+        registry.withdraw(purl, "CVE-1");
+        var history = registry.reports(purl);
+        int transactions = registry.transactions();
+
+        assertThatThrownBy(() -> registry.asAccount(OTHER_REPORTER).withdraw(purl, "CVE-1"))
+                .isInstanceOf(UnauthorizedAccountException.class).hasMessageContaining("segnalatore originale");
+        assertThatThrownBy(() -> registry.asAccount(REPORTER).withdraw(purl, "CVE-1"))
+                .isInstanceOf(ReportNotActiveException.class);
+        assertThatThrownBy(() -> registry.asAccount(OTHER_REPORTER).withdraw(purl, "CVE-2"))
+                .isInstanceOf(ReportNotActiveException.class);
+        assertThatThrownBy(() -> registry.asAccount(REGISTRANT).withdraw(purl, "CVE-1"))
+                .isInstanceOf(UnauthorizedAccountException.class).hasMessageContaining("REPORTER_ROLE");
+        assertThatThrownBy(() -> registry.asAccount(null).withdraw(purl, "CVE-1"))
+                .isInstanceOf(MissingCredentialsException.class);
+
+        assertThat(registry.reports(purl)).isEqualTo(history);
+        assertThat(registry.transactions()).isEqualTo(transactions);
     }
 
     @Test
