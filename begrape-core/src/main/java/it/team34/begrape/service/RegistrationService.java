@@ -1,6 +1,5 @@
 package it.team34.begrape.service;
 
-import it.team34.begrape.archive.FileSystemArchive;
 import it.team34.begrape.errors.BeGrapeException;
 import it.team34.begrape.interfaces.RegistryClient;
 import it.team34.begrape.interfaces.SbomArchive;
@@ -17,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /** Registrazione dei componenti (rf-06_*). */
 public class RegistrationService {
@@ -28,6 +28,8 @@ public class RegistrationService {
     static final long MAX_BATCH_GAS = 15_000_000;
     /** Tetto per la dimensione in byte della transazione. */
     static final int MAX_BATCH_COMPONENTS = 50;
+    /** Unica forma ammessa per un riferimento {@code file:}: il nome del file, senza cartelle (rnf-28). */
+    private static final Pattern FILE_REFERENCE = Pattern.compile("file:[0-9a-f]{64}\\.json");
 
     private final RegistryClient registry;
     private final SbomArchive archive;
@@ -70,7 +72,9 @@ public class RegistrationService {
                 alreadyPresent++;
             } else {
                 byte[] file = projectSbomFile.orElseThrow();
-                projectRef = Optional.of(archive.store(file));
+                String ref = archive.store(file);
+                rejectLocalPath(ref); // l'archivio può essere esterno alla libreria
+                projectRef = Optional.of(ref);
                 requests.add(new RegistrationRequest(purl, sbom.licenseOf(purl), Optional.of(Sha256.sha256(file)),
                         projectRef, edges.get(purl)));
             }
@@ -142,9 +146,9 @@ public class RegistrationService {
 
     /** Il registro è pubblico e non modificabile: un percorso locale può contenere il nome dell'utente (rnf-28). */
     private static void rejectLocalPath(String sbomRef) {
-        if (sbomRef.regionMatches(true, 0, "file:", 0, "file:".length()) && !FileSystemArchive.isReference(sbomRef)) {
+        if (sbomRef.regionMatches(true, 0, "file:", 0, "file:".length()) && !FILE_REFERENCE.matcher(sbomRef).matches()) {
             throw new BeGrapeException("Il riferimento della SBOM contiene un percorso locale e non può essere registrato",
-                    "usare il riferimento restituito dall'archivio, nella forma file:<sha256>.json oppure ipfs://<cid>");
+                    "usare un riferimento senza cartelle, nella forma file:<sha256>.json oppure ipfs://<cid>");
         }
     }
 

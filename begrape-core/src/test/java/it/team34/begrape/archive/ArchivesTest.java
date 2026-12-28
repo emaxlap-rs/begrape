@@ -314,7 +314,8 @@ class ArchivesTest {
         String name = a.store("sbom".getBytes()).substring("file:".length());
         Path outside = Files.writeString(dir.resolve("altro.json"), "{}");
         for (String ref : new String[]{outside.toUri().toString(), "file:../altro.json", "file:/home/utente/x.json",
-                "file:relativo.json", "file:./" + name, "file:" + name.toUpperCase(), "file:"}) {
+                "file:relativo.json", "file:./" + name, "file:" + name.toUpperCase(),
+                "file:" + name.replace(".json", "").toUpperCase() + ".json", "file:" + name + ".bak", "file:"}) {
             assertThatThrownBy(() -> a.retrieve(ref)).as(ref).isInstanceOf(BeGrapeException.class)
                     .hasMessageContaining("non è valido per l'archivio locale").hasMessageContaining("Azione:");
         }

@@ -8,6 +8,7 @@ import it.team34.begrape.errors.DependencyNotRegisteredException;
 import it.team34.begrape.errors.InvalidPurlException;
 import it.team34.begrape.errors.InvalidSbomException;
 import it.team34.begrape.errors.UnauthorizedAccountException;
+import it.team34.begrape.interfaces.SbomArchive;
 import it.team34.begrape.sbom.Sha256;
 import it.team34.begrape.testkit.InMemoryArchive;
 import it.team34.begrape.testkit.InMemoryRegistryClient;
@@ -112,6 +113,27 @@ class RegistrationServiceTest {
         assertThat(registry.componentCount()).isZero();
         service.register(new RegistrationRequest(D, "MIT", Optional.of(hash), Optional.of("file:" + hash + ".json"), List.of()));
         assertThat(registry.component(D).orElseThrow().sbomRef()).contains("file:" + hash + ".json");
+    }
+
+    @Test
+    @Tag("rnf-28")
+    @DisplayName("rnf-28 se un archivio esterno restituisce un percorso locale non si registra nulla")
+    void externalArchiveWithLocalPath() {
+        var external = new SbomArchive() {
+            @Override
+            public String store(byte[] sbom) {
+                return "file:///home/utente/sbom.json";
+            }
+
+            @Override
+            public byte[] retrieve(String sbomRef) {
+                return FILE;
+            }
+        };
+        assertThatThrownBy(() -> new RegistrationService(registry, external, warnings::add).registerSbom(chain(), Optional.of(FILE)))
+                .isInstanceOf(BeGrapeException.class)
+                .hasMessageContaining("percorso locale").hasMessageContaining("Azione:").hasMessageNotContaining("utente");
+        assertThat(registry.componentCount()).isZero();
     }
 
     @Test

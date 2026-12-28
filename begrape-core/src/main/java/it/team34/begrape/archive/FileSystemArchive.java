@@ -25,7 +25,7 @@ public class FileSystemArchive implements SbomArchive {
     }
 
     /** true se il riferimento ha la forma {@code file:<sha256>.json}, senza cartelle. */
-    public static boolean isReference(String sbomRef) {
+    private static boolean isReference(String sbomRef) {
         return REFERENCE.matcher(sbomRef).matches();
     }
 
