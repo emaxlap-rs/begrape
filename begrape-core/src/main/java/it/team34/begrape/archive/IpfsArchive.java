@@ -73,7 +73,7 @@ public class IpfsArchive implements SbomArchive {
     public byte[] retrieve(String sbomRef) {
         if (!sbomRef.startsWith(PREFIX)) {
             throw new BeGrapeException("Il riferimento " + sbomRef + " non è un indirizzo IPFS",
-                    "usare un archivio adatto al riferimento (ipfs:// per IPFS, file:// per il file system)");
+                    "usare un archivio adatto al riferimento (ipfs:// per IPFS, file: per il file system)");
         }
         String cid = sbomRef.substring(PREFIX.length());
         HttpRequest request = HttpRequest.newBuilder(api.resolve("/api/v0/cat?arg=" + URLEncoder.encode(cid, StandardCharsets.UTF_8)))

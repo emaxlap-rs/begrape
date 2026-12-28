@@ -1,5 +1,6 @@
 package it.team34.begrape.service;
 
+import it.team34.begrape.archive.FileSystemArchive;
 import it.team34.begrape.errors.BeGrapeException;
 import it.team34.begrape.interfaces.RegistryClient;
 import it.team34.begrape.interfaces.SbomArchive;
@@ -133,9 +134,18 @@ public class RegistrationService {
             throw new BeGrapeException("Il componente " + purl + " è una versione SNAPSHOT e non può essere registrato",
                     "registrare solo versioni di rilascio");
         }
+        request.sbomRef().ifPresent(RegistrationService::rejectLocalPath);
         List<String> dependencies = request.dependencies().stream().map(Purl::canonicalize).toList();
         return registry.register(new RegistrationRequest(purl, request.license(), request.sbomHash(),
                 request.sbomRef(), dependencies));
+    }
+
+    /** Il registro è pubblico e non modificabile: un percorso locale può contenere il nome dell'utente (rnf-28). */
+    private static void rejectLocalPath(String sbomRef) {
+        if (sbomRef.regionMatches(true, 0, "file:", 0, "file:".length()) && !FileSystemArchive.isReference(sbomRef)) {
+            throw new BeGrapeException("Il riferimento della SBOM contiene un percorso locale e non può essere registrato",
+                    "usare il riferimento restituito dall'archivio, nella forma file:<sha256>.json oppure ipfs://<cid>");
+        }
     }
 
     /** Lotti sotto 15M di gas stimato e al massimo 50 componenti (§6.5). */
