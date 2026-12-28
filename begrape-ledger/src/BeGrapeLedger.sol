@@ -34,6 +34,7 @@ contract BeGrapeLedger is AccessControl {
         address registrant;  // ┐ 20 + 5 = 25 bytes
         uint40 registeredAt; // ┘
         bytes32 sbomHash;
+        string purl;
         bytes32[] dependencies;
         bytes32[] dependents;
         Vulnerability[] vulnerabilities;
@@ -73,7 +74,10 @@ contract BeGrapeLedger is AccessControl {
 
     event Alert(
         bytes32 indexed componentId,
-        bytes32 indexed vulnId
+        bytes32 indexed vulnId,
+        string componentPurl,
+        string originPurl,
+        Severity severity
     );
 
     /* da AccessControl
@@ -129,6 +133,7 @@ contract BeGrapeLedger is AccessControl {
         }
         c.registrant = msg.sender;
         c.registeredAt = SafeCast.toUint40(block.timestamp);
+        c.purl = purl;
         if (sbomHash != bytes32(0)) {
             c.sbomHash = sbomHash;
         }
@@ -188,12 +193,14 @@ contract BeGrapeLedger is AccessControl {
     function _propagate(
         bytes32 origin,
         bytes32 vulnId,
+        string calldata originPurl,
+        Severity severity,
         bytes32 key
     ) private {
         bytes32[] memory stack = new bytes32[](32);
         uint256 top = 0;
         _seen(key, origin);
-        emit Alert(origin, vulnId);
+        emit Alert(origin, vulnId, originPurl, originPurl, severity);
         stack[top++] = origin;
         while (top > 0) {
             bytes32 node = stack[--top];
@@ -204,7 +211,7 @@ contract BeGrapeLedger is AccessControl {
                 if (_seen(key, child)) {
                     continue;
                 }
-                emit Alert(child, vulnId);
+                emit Alert(child, vulnId, components[child].purl, originPurl, severity);
                 if (top == stack.length) {
                     stack = _grow(stack);
                 }
@@ -255,29 +262,21 @@ contract BeGrapeLedger is AccessControl {
             revert EmptyVulnId();
         }
         uint256 idx = vulnIndex[componentId][vulnId];
-        if (idx == 0) {
-            c.vulnerabilities.push(Vulnerability({
-                id: vulnId,
-                reporter: msg.sender,
-                reportedAt: SafeCast.toUint40(block.timestamp),
-                withdrawnAt: 0,
-                severity: severity,
-                withdrawn: false
-            }));
-            vulnIndex[componentId][vulnId] = c.vulnerabilities.length;
-        } else {
-            Vulnerability storage v = c.vulnerabilities[idx - 1];
-            if (!v.withdrawn) {
-                revert AlreadyReported(componentId, vulnId);
-            }
-            v.reporter = msg.sender;
-            v.reportedAt = SafeCast.toUint40(block.timestamp);
-            v.severity = severity;
-            v.withdrawnAt = 0;
-            v.withdrawn = false;
+        if (idx != 0 && !c.vulnerabilities[idx - 1].withdrawn) {
+            revert AlreadyReported(componentId, vulnId);
         }
+        // dopo un ritiro si aggiunge una voce nuova: quella ritirata resta consultabile (rf-08_10)
+        c.vulnerabilities.push(Vulnerability({
+            id: vulnId,
+            reporter: msg.sender,
+            reportedAt: SafeCast.toUint40(block.timestamp),
+            withdrawnAt: 0,
+            severity: severity,
+            withdrawn: false
+        }));
+        vulnIndex[componentId][vulnId] = c.vulnerabilities.length;
         emit VulnerabilityReported(componentId, vulnId, msg.sender, severity, purl);
-        _propagate(componentId, vulnId, _freshKey());
+        _propagate(componentId, vulnId, purl, severity, _freshKey());
     }
 
     function withdraw(

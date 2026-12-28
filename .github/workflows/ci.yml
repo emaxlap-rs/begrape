@@ -27,5 +27,15 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Cache Maven libraries and solc
+        uses: actions/cache@v6
+        with:
+          # forge installa solc in $HOME/.svm, e HOME nel container è .docker-cache/home
+          path: |
+            .docker-cache/m2
+            .docker-cache/home/.svm
+          key: maven-solc-${{ hashFiles('**/pom.xml', 'begrape-ledger/foundry.toml') }}
+          restore-keys: maven-solc-
+
       - name: Run contract and Maven tests
         run: docker/run.sh test

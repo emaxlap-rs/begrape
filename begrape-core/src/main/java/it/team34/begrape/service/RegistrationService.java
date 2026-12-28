@@ -20,8 +20,8 @@ import java.util.function.Consumer;
 /** Registrazione dei componenti (rf-06_*). */
 public class RegistrationService {
 
-    /** Stima del gruppo: 53.000 + 91.000 × dipendenze gas per componente (§6.5). */
-    static final long BASE_GAS = 53_000;
+    /** Gas per componente: 145.000 + 91.000 × dipendenze (§6.5). La base copre un purl in storage fino a 96 caratteri. */
+    static final long BASE_GAS = 145_000;
     static final long GAS_PER_DEPENDENCY = 91_000;
     /** Metà del limite di blocco di 30M. */
     static final long MAX_BATCH_GAS = 15_000_000;

@@ -1,5 +1,6 @@
 package it.team34.begrape.plugin;
 
+import it.team34.begrape.errors.RegistryUnreachableException;
 import it.team34.begrape.interfaces.RegistryClient;
 import it.team34.begrape.interfaces.SbomArchive;
 import it.team34.begrape.interfaces.Scanner;
@@ -16,6 +17,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -196,6 +199,134 @@ class VerificationFlowTest {
     }
 
     @Test
+    @Tag("rf-04_04")
+    @Tag("rnf-06")
+    @DisplayName("rf-04_04 rnf-06 con fail attivo il registro che cade in un passo qualunque interrompe la build")
+    void registryFallsWithFail() {
+        scanner.with(LOG, "CVE-1", Severity.LOW).with(LOG, "CVE-2", Severity.LOW);
+        for (var falling : everyStep()) {
+            assertThatThrownBy(() -> run(config(Severity.HIGH, true, Optional.of(REGISTRANT_KEY), Optional.of(REPORTER_KEY)), falling, sbom(APP)))
+                    .as(falling.step).isInstanceOf(VerificationFlow.Interruption.class).hasMessageContaining("non risponde")
+                    .hasMessageContaining("Azione:").hasMessageContaining("begrape.failIfRegistryUnreachable=false");
+            falling.assertFallenAndClosed();
+        }
+        assertThat(registry.component(APP)).isEmpty();
+    }
+
+    @Test
+    @Tag("rf-04_04")
+    @Tag("rnf-06")
+    @DisplayName("rf-04_04 rnf-06 con fail disattivo il registro che cade dà un solo avviso e non viene più contattato")
+    void registryFallsWithoutFail() {
+        scanner.with(LOG, "CVE-1", Severity.LOW).with(LOG, "CVE-2", Severity.LOW);
+        for (var falling : everyStep()) {
+            warnings.clear();
+            var e = run(config(Severity.HIGH, false, Optional.of(REGISTRANT_KEY), Optional.of(REPORTER_KEY)), falling, sbom(APP));
+            assertThat(e.failed()).as(falling.step).isFalse();
+            assertThat(e.projectRegistered()).as(falling.step).isFalse();
+            assertThat(warnings).as(falling.step).singleElement().asString().contains("non risponde", "begrape.failIfRegistryUnreachable=false");
+            falling.assertFallenAndClosed();
+        }
+        assertThat(registry.component(APP)).isEmpty();
+    }
+
+    @Test
+    @Tag("rf-04_04")
+    @Tag("rf-08_08")
+    @DisplayName("rf-04_04 rf-08_08 se il registro cade a metà delle segnalazioni il log riporta quelle già inviate")
+    void sentReportsAreLoggedAfterFall() {
+        for (boolean fail : List.of(true, false)) {
+            info.clear();
+            // identificativi diversi a ogni giro: il registro conserva la segnalazione inviata nel precedente
+            scanner = new FakeScanner().with(LOG, "CVE-1-" + fail, Severity.LOW).with(LOG, "CVE-2-" + fail, Severity.LOW);
+            var c = config(Severity.HIGH, fail, Optional.of(REGISTRANT_KEY), Optional.of(REPORTER_KEY));
+            var falling = new FallingRegistry("passo 9, a metà", "report", 2);
+            if (fail) {
+                assertThatThrownBy(() -> run(c, falling, sbom(APP))).isInstanceOf(VerificationFlow.Interruption.class);
+            } else {
+                run(c, falling, sbom(APP));
+            }
+            falling.assertFallenAndClosed();
+            assertThat(info).as("fail=" + fail).contains("BeGrape: segnalate al registro 1 vulnerabilità");
+        }
+    }
+
+    @Test
+    @Tag("rf-04_04")
+    @Tag("rf-03_02")
+    @DisplayName("rf-04_04 rf-03_02 se il registro cade dopo la decisione la build sopra la soglia fallisce comunque")
+    void failedDecisionSurvivesFall() {
+        scanner.with(LOG, "CVE-2021-44228", Severity.CRITICAL);
+        for (var falling : List.of(new FallingRegistry("passo 8", "registerBatch", 1), new FallingRegistry("passo 9", "report", 1))) {
+            var e = run(config(Severity.HIGH, false, Optional.of(REGISTRANT_KEY), Optional.of(REPORTER_KEY)), falling, sbom(APP));
+            falling.assertFallenAndClosed();
+            assertThat(e.failed()).as(falling.step).isTrue();
+            assertThat(e.summary()).as(falling.step).contains("CVE-2021-44228");
+        }
+    }
+
+    @Test
+    @Tag("rf-04_04")
+    @DisplayName("rf-04_04 se il registro cade durante la lettura gli stati parziali si scartano e decide la scansione")
+    void partialStatusesAreDiscarded() {
+        registry.asAccount(REGISTRANT).register(RegistrationRequest.dependency(LOG, "", List.of()));
+        registry.asAccount(REPORTER).report(LOG, "CVE-REGISTRO", Severity.CRITICAL);
+        var c = config(Severity.HIGH, false, Optional.empty(), Optional.empty());
+        var falling = new FallingRegistry("lettura", "component", 3);
+        var e = run(c, falling, sbom(APP));
+        falling.assertFallenAndClosed();
+        assertThat(e.failed()).isFalse();
+        assertThat(e.lines()).isEmpty();
+        assertThat(e.notRegistered()).isEmpty();
+        assertThat(info).contains("Registro: non raggiungibile");
+        assertThat(warnings).singleElement().asString().contains("sola scansione");
+        scanner.with(B, "CVE-SCANNER", Severity.CRITICAL);
+        assertThat(run(c, new FallingRegistry("lettura", "component", 3), sbom(APP)).summary())
+                .contains("CVE-SCANNER").doesNotContain("CVE-REGISTRO");
+    }
+
+    @Test
+    @Tag("rf-02_03")
+    @Tag("rf-04_04")
+    @Tag("rf-02_06")
+    @DisplayName("rf-02_03 rf-02_06 rf-04_04 senza registro e senza Grype il riepilogo dice che nessun controllo è stato eseguito")
+    void nothingChecked() {
+        registry.unreachable();
+        scanner.absent();
+        var e = run(config(Severity.HIGH, false, Optional.empty(), Optional.empty()), sbom(APP));
+        assertThat(e.failed()).isFalse();
+        assertThat(e.summary()).startsWith("nessun controllo eseguito").contains("Azione:").doesNotContain("nessuna vulnerabilità");
+        assertThat(info).contains("  nessun controllo eseguito").doesNotContain("  nessuna");
+        assertThat(log()).doesNotContain("si usano solo i dati del registro");
+    }
+
+    @Test
+    @DisplayName("I client del registro si chiudono anche se la verifica termina con un errore imprevisto")
+    void clientsAreClosedOnError() {
+        var falling = new FallingRegistry("nessuna caduta", "", 0);
+        var broken = new AdapterFactory() {
+            @Override
+            public RegistryClient registry(Optional<String> key) {
+                return falling.registry(key);
+            }
+
+            @Override
+            public SbomArchive archive() {
+                return archive;
+            }
+
+            @Override
+            public Scanner scanner() {
+                throw new IllegalStateException("errore di prova");
+            }
+        };
+        assertThatThrownBy(() -> run(config(Severity.HIGH, true, Optional.empty(), Optional.empty()), broken, sbom(APP)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(falling.created).isEqualTo(1);
+        assertThat(falling.closed).isEqualTo(1);
+    }
+
+    @Test
     @Tag("rf-02_03")
     @DisplayName("rf-02_03 senza Grype: solo registro, elenco dei componenti non analizzati")
     void withoutGrype() {
@@ -332,12 +463,16 @@ class VerificationFlowTest {
     void errorsAsWarnings() {
         registry.asAccount(REGISTRANT).register(RegistrationRequest.dependency(LOG, "", List.of()));
         scanner.with(LOG, "CVE-1", Severity.HIGH);
-        var e = run(config(Severity.CRITICAL, true, Optional.of(REGISTRANT_KEY), Optional.of(REPORTER_KEY)), withoutRoles(), sbom(APP));
-        assertThat(e.failed()).isFalse();
-        assertThat(e.projectRegistered()).isFalse();
-        assertThat(warnings).anyMatch(w -> w.contains("Registrazione delle dipendenze non riuscita") && w.contains("Azione:"))
-                .anyMatch(w -> w.contains("Segnalazione di CVE-1"))
-                .anyMatch(w -> w.contains("Registrazione del progetto non riuscita"));
+        for (boolean fail : List.of(true, false)) {
+            warnings.clear();
+            var e = run(config(Severity.CRITICAL, fail, Optional.of(REGISTRANT_KEY), Optional.of(REPORTER_KEY)), withoutRoles(), sbom(APP));
+            assertThat(e.failed()).isFalse();
+            assertThat(e.projectRegistered()).isFalse();
+            assertThat(warnings).as("fail=" + fail)
+                    .anyMatch(w -> w.contains("Registrazione delle dipendenze non riuscita") && w.contains("Azione:"))
+                    .anyMatch(w -> w.contains("Segnalazione di CVE-1"))
+                    .anyMatch(w -> w.contains("Registrazione del progetto non riuscita"));
+        }
     }
 
     @Test
@@ -384,6 +519,75 @@ class VerificationFlowTest {
         texts.add(log());
         assertThat(String.join("\n", texts)).doesNotContainIgnoringCase(REGISTRANT_KEY.substring(2))
                 .doesNotContainIgnoringCase(REPORTER_KEY.substring(2));
+    }
+
+    /** Un registro che cade in ciascuno dei passi 4, 8, 9 e 10; l'ordine conta, perché i passi precedenti scrivono. */
+    List<FallingRegistry> everyStep() {
+        return List.of(new FallingRegistry("passo 4, prima lettura", "component", 1),
+                new FallingRegistry("passo 4, a metà lettura", "component", 2),
+                new FallingRegistry("passo 8", "registerBatch", 1),
+                new FallingRegistry("passo 9", "report", 1),
+                new FallingRegistry("passo 10", "registerBatch", 2));
+    }
+
+    /** Registro che smette di rispondere alla chiamata {@code occurrence} di {@code method} e conta quelle successive. */
+    class FallingRegistry implements AdapterFactory {
+        final String step;
+        final String method;
+        final int occurrence;
+        int matching;
+        int callsAfterFall;
+        int created;
+        int closed;
+        boolean fallen;
+
+        FallingRegistry(String step, String method, int occurrence) {
+            this.step = step;
+            this.method = method;
+            this.occurrence = occurrence;
+        }
+
+        void assertFallenAndClosed() {
+            assertThat(fallen).as(step + ": il registro è caduto").isTrue();
+            assertThat(callsAfterFall).as(step + ": chiamate dopo la caduta").isZero();
+            assertThat(closed).as(step + ": client chiusi").isEqualTo(created);
+        }
+
+        @Override
+        public RegistryClient registry(Optional<String> key) {
+            created++;
+            RegistryClient view = factory.registry(key);
+            return (RegistryClient) Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class<?>[]{RegistryClient.class, AutoCloseable.class}, (proxy, called, args) -> {
+                        if (called.getName().equals("close")) {
+                            closed++;
+                            return null;
+                        }
+                        if (fallen) {
+                            callsAfterFall++;
+                            throw new RegistryUnreachableException("http://nodo");
+                        }
+                        if (called.getName().equals(method) && ++matching == occurrence) {
+                            fallen = true;
+                            throw new RegistryUnreachableException("http://nodo");
+                        }
+                        try {
+                            return called.invoke(view, args);
+                        } catch (InvocationTargetException e) {
+                            throw e.getCause();
+                        }
+                    });
+        }
+
+        @Override
+        public SbomArchive archive() {
+            return archive;
+        }
+
+        @Override
+        public Scanner scanner() {
+            return scanner;
+        }
     }
 
     /** Chiavi valide ma account senza ruolo: il fake rifiuta registrazione e segnalazione. */

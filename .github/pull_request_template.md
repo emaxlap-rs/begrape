@@ -1,5 +1,5 @@
 ## Issue
-`Closes #<ID_DELLA_ISSUE>`
+Closes #<ID_DELLA_ISSUE>
 
 ## Aggiunte
 <BREVE_DESCRIZIONE_DELLE_MODIFICHE_APPORTATE>.
