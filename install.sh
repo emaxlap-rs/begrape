@@ -64,7 +64,7 @@ LAUNCHER
     chmod +x "$BIN/begrape-daemon"
 elif [ "$daemon" = docker ]; then
     echo "Creazione dell'immagine begrape-daemon"
-    docker compose -f docker-compose.yml --profile services --profile daemon build daemon </dev/null
+    compose build daemon </dev/null
 fi
 
 if $grype; then

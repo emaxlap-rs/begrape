@@ -9,8 +9,10 @@ cd "$ROOT"
 HOST_USER="$(id -u):$(id -g)"
 MNEMONIC="test test test test test test test test test test test junk"
 
+# -p prevale su COMPOSE_PROJECT_NAME, che nell'ambiente dell'utente può indicare un altro progetto
+project=begrape
 compose_files=(-f "$ROOT/docker-compose.yml")
-compose() { docker compose "${compose_files[@]}" "$@"; }
+compose() { docker compose -p "$project" "${compose_files[@]}" "$@"; }
 
 # esegue un comando bash nel container dev; le opzioni aggiuntive di "run" vanno prima del comando
 dev() {
@@ -81,11 +83,11 @@ exit_as_daemon() {
 # Progetto Compose separato, senza porte sull'host: i servizi già attivi e i loro dati restano intatti.
 # Alla fine si eliminano soltanto container, volumi e rete di questa esecuzione.
 isolate() { # nome
-    export COMPOSE_PROJECT_NAME="begrape-$1-$$"
+    project="begrape-$1-$$"
     unset BEGRAPE_REGISTRY_ADDRESS
     compose_files+=(-f "$ROOT/docker/isolated.yml")
     trap 'compose --profile services --profile tools down --remove-orphans --volumes --timeout 5 >/dev/null 2>&1 ||
-        echo "Pulizia non riuscita. Azione: eseguire docker compose -p $COMPOSE_PROJECT_NAME down --remove-orphans --volumes" >&2' EXIT
+        echo "Pulizia non riuscita. Azione: eseguire docker compose -p $project down --remove-orphans --volumes" >&2' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM HUP
 }
@@ -139,7 +141,7 @@ case "${1:-}" in
         # elimina per sempre la catena e le SBOM
         compose --profile services --profile tools --profile daemon down --volumes
         # se un altro container usa un volume, Compose non lo elimina ma termina comunque con 0
-        volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:-begrape}")"
+        volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=$project")"
         if [ -n "$volumes" ]; then
             echo "I dati non sono stati eliminati del tutto: un altro container usa" $volumes". Azione: trovarlo con" \
                 "docker ps -a --filter volume=NOME, rimuoverlo e ripetere docker/run.sh reset" >&2

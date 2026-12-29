@@ -99,7 +99,7 @@ if $daemon; then
     fi
     if $daemon_files; then rm -rf "$DAEMON_DIR"; else rmdir "$DAEMON_DIR" 2>/dev/null || true; fi
     if $docker; then
-        docker compose -f docker-compose.yml --profile services --profile daemon rm --stop --force daemon
+        compose rm --stop --force daemon
         remove_image daemon
         echo "Demone: in Docker non resta nulla"
     else

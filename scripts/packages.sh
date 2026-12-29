@@ -31,6 +31,9 @@ ask() { # domanda
     [[ "$answer" =~ ^[sSyY] ]]
 }
 
+# -p prevale su COMPOSE_PROJECT_NAME, che nell'ambiente dell'utente può indicare un altro progetto
+compose() { docker compose -p begrape -f "$ROOT/docker-compose.yml" --profile services --profile daemon "$@"; }
+
 docker_ready() { docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; }
 
 require_docker() {

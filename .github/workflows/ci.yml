@@ -77,6 +77,33 @@ jobs:
           grep -F 'Registro: http://127.0.0.1:8545 ' "$RUNNER_TEMP/verify.log"
           grep -E 'Scanner: Grype [0-9]' "$RUNNER_TEMP/verify.log"
 
+      # COMPOSE_PROJECT_NAME può indicare un altro progetto dell'utente: qui ha un servizio e un volume chiamati come i nostri
+      - name: Leave the project named by COMPOSE_PROJECT_NAME alone
+        env:
+          COMPOSE_PROJECT_NAME: other
+        run: |
+          resources() { # progetto
+            docker ps --filter "label=com.docker.compose.project=$1" --format '{{.ID}} {{.Names}}'
+            docker volume ls --filter "label=com.docker.compose.project=$1" --format '{{.Name}}'
+          }
+          export IMAGE="$(docker inspect begrape-ipfs-1 --format '{{.Config.Image}}')"
+          echo '{services: {ipfs: {image: "${IMAGE}", volumes: ["ipfs:/data/ipfs"]}}, volumes: {ipfs: {}}}' > "$RUNNER_TEMP/other.yml"
+          docker compose -f "$RUNNER_TEMP/other.yml" up -d
+          other="$(resources other)"
+          [ "$(wc -l <<< "$other")" -eq 2 ]
+
+          docker/run.sh stop
+          [ "$(resources begrape)" = "$(printf 'begrape_chain\nbegrape_ipfs')" ]
+          docker/run.sh start
+          printf '4\ns\n' | ./uninstall.sh
+          [ -z "$(resources begrape)" ]
+          [ "$(resources other)" = "$other" ]
+
+          # di nuovo tutto installato, per i passi successivi
+          docker/run.sh start
+          [ "$(resources begrape | wc -l)" -eq 4 ]
+          docker compose -f "$RUNNER_TEMP/other.yml" down --volumes
+
       # La disinstallazione non deve dichiarare riuscito ciò che non ha fatto, né far eliminare script ancora utili
       - name: Uninstall cautiously when something cannot be removed or checked
         run: |
