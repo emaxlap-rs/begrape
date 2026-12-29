@@ -39,3 +39,54 @@ jobs:
 
       - name: Run contract and Maven tests
         run: docker/run.sh test
+
+  # Installa e disinstalla davvero: va eseguito solo su una macchina usa e getta
+  install:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install every package
+        run: |
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          # risposte: pacchetti, demone come immagine Docker, Grype
+          printf 'tutti\n1\ns\n' | ./install.sh | tee "$RUNNER_TEMP/install.log"
+          # anche il demone come jar
+          printf '3\n2\n' | ./install.sh
+
+      - name: Verify a new project with the printed plugin block
+        run: |
+          grype db update
+          mkdir "$RUNNER_TEMP/app"
+          {
+            echo '<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>'
+            echo '<groupId>org.example</groupId><artifactId>app</artifactId><version>1.0.0</version><packaging>pom</packaging>'
+            echo '<build><plugins>'
+            sed -n '/<plugin>/,/<\/plugin>/p' "$RUNNER_TEMP/install.log"
+            echo '</plugins></build></project>'
+          } > "$RUNNER_TEMP/app/pom.xml"
+          mvn -B verify -f "$RUNNER_TEMP/app/pom.xml" | tee "$RUNNER_TEMP/verify.log"
+          grep -F 'Registro: http://127.0.0.1:8545 ' "$RUNNER_TEMP/verify.log"
+          grep -E 'Scanner: Grype [0-9]' "$RUNNER_TEMP/verify.log"
+
+      - name: Uninstall every package and look for leftovers
+        run: |
+          # risposte: pacchetti, perdita dei dati, Grype, base dati di Grype
+          printf 'tutti\ns\ns\ns\n' | ./uninstall.sh
+          leftovers="$(
+            docker ps -a --format 'container {{.Names}}'
+            docker volume ls --format 'volume {{.Name}}'
+            docker network ls --filter name=begrape --format 'network {{.Name}}'
+            docker image ls 'begrape-*' --format 'image {{.Repository}}'
+            find ~/.m2/repository/it/team34 ~/.local/share/begrape ~/.local/bin/begrape-daemon ~/.local/bin/grype \
+              ~/.cache/grype -maxdepth 0 2>/dev/null || true
+          )"
+          if [ -n "$leftovers" ]; then echo "Residui trovati:"; echo "$leftovers"; exit 1; fi

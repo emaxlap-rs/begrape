@@ -9,7 +9,8 @@ cd "$ROOT"
 HOST_USER="$(id -u):$(id -g)"
 MNEMONIC="test test test test test test test test test test test junk"
 
-compose() { docker compose -f "$ROOT/docker-compose.yml" "$@"; }
+compose_files=(-f "$ROOT/docker-compose.yml")
+compose() { docker compose "${compose_files[@]}" "$@"; }
 
 # esegue un comando bash nel container dev; le opzioni aggiuntive di "run" vanno prima del comando
 dev() {
@@ -19,36 +20,40 @@ dev() {
     compose --profile tools run --rm --no-deps --user "$HOST_USER" "${options[@]}" dev bash -c "$cmd"
 }
 
-# Anvil appena avviato (così il registry ottiene l'indirizzo predefinito) e IPFS
-services() {
-    compose --profile services up -d --wait --force-recreate anvil
-    compose --profile services up -d --wait ipfs
-}
-
 with_services=(-e BEGRAPE_NODE_URL=http://anvil:8545 -e BEGRAPE_IPFS_URL=http://ipfs:5001)
-
-deploy='cd begrape-ledger && forge script script/Deploy.s.sol --rpc-url "$BEGRAPE_NODE_URL" --broadcast \
-    --private-key "$(cast wallet private-key "'"$MNEMONIC"'" 0)" | grep BeGrapeLedger: && rm -rf broadcast && cd ..'
 
 # percentuale di righe coperte per modulo, dal report CSV di JaCoCo (rnf-19)
 line_coverage='for m in begrape-core begrape-maven-plugin begrape-daemon; do awk -F, -v m="$m" \
     "NR > 1 { missed += \$8; covered += \$9 } END { printf \"Copertura righe %s: %.1f%%\n\", m, 100 * covered / (missed + covered) }" \
     "$m/target/site/jacoco/jacoco.csv" && echo "  dettaglio: $m/target/site/jacoco/index.html"; done'
 
-# predefinito di BeGrape: primo deploy dell'account 0 su un Anvil appena avviato
-REGISTRY_ADDRESS="${BEGRAPE_REGISTRY_ADDRESS:-0x5FbDB2315678afecb367f032d93F642f64180aa3}"
+# deploy del registro con l'immagine di Foundry, già necessaria per Anvil: l'immagine dev non serve
+deploy() {
+    mkdir -p .docker-cache/home
+    compose --profile services run --rm --no-deps --user "$HOST_USER" -v "$ROOT:/workspace" -w /workspace/begrape-ledger \
+        -e HOME=/workspace/.docker-cache/home --entrypoint bash anvil -c \
+        'forge script script/Deploy.s.sol --rpc-url http://anvil:8545 --broadcast \
+            --private-key "$(cast wallet private-key "'"$MNEMONIC"'" 0)" | grep BeGrapeLedger: && rm -rf broadcast'
+}
 
-# avvia Anvil senza ricrearlo, per non perdere la catena in uso, ed esegue il deploy solo se il registro manca
+# avvia Anvil senza ricrearlo, per non interrompere chi lo usa, ed esegue il deploy solo se il registro manca
 registry() {
+    # predefinito di BeGrape: primo deploy dell'account 0 su una catena vuota
+    local address="${BEGRAPE_REGISTRY_ADDRESS:-0x5FbDB2315678afecb367f032d93F642f64180aa3}"
+    local code=(compose --profile services exec -T anvil cast code "$address" --rpc-url http://127.0.0.1:8545)
     compose --profile services up -d --wait anvil
     # un indirizzo scelto dall'utente indica un registro esistente: un nuovo deploy finirebbe altrove
-    if [ -n "${BEGRAPE_REGISTRY_ADDRESS:-}" ]; then local deploy=false; fi
-    local code='code="$(cast code '"$REGISTRY_ADDRESS"' --rpc-url "$BEGRAPE_NODE_URL")"'
-    dev "${with_services[@]}" "$code && if [ \"\$code\" = 0x ]; then $deploy && $code; fi && [ \"\$code\" != 0x ]" || {
-        echo "Il registro non è disponibile all'indirizzo $REGISTRY_ADDRESS. Azione: eseguire docker/run.sh stop" \
-            "e riprovare, oppure indicare in BEGRAPE_REGISTRY_ADDRESS l'indirizzo di un registro esistente" >&2
+    if [ -z "${BEGRAPE_REGISTRY_ADDRESS:-}" ] && [ "$("${code[@]}")" = 0x ]; then deploy || true; fi
+    if [[ ! "$("${code[@]}")" =~ ^0x[0-9a-f]+$ ]]; then
+        echo "Il registro non è disponibile all'indirizzo $address. Azione: indicare in BEGRAPE_REGISTRY_ADDRESS l'indirizzo" \
+            "di un registro esistente, oppure ripartire da una catena vuota con docker/run.sh reset, che elimina registro e SBOM" >&2
         exit 1
-    }
+    fi
+}
+
+start() {
+    registry
+    compose --profile services up -d --wait ipfs
 }
 
 # Docker Desktop crea una cartella al posto del file mancante anche con create_host_path: false
@@ -73,16 +78,16 @@ exit_as_daemon() {
     exit "${BASH_REMATCH[1]}"
 }
 
-# Demo in un progetto Compose separato, senza porte sull'host: i servizi già attivi e i loro dati restano intatti.
-# Anvil lo avvia demo.sh nel container dev; alla fine si eliminano soltanto container e rete di questa esecuzione.
-demo() {
-    export COMPOSE_PROJECT_NAME="begrape-demo-$$"
+# Progetto Compose separato, senza porte sull'host: i servizi già attivi e i loro dati restano intatti.
+# Alla fine si eliminano soltanto container, volumi e rete di questa esecuzione.
+isolate() { # nome
+    export COMPOSE_PROJECT_NAME="begrape-$1-$$"
+    unset BEGRAPE_REGISTRY_ADDRESS
+    compose_files+=(-f "$ROOT/docker/isolated.yml")
     trap 'compose --profile services --profile tools down --remove-orphans --volumes --timeout 5 >/dev/null 2>&1 ||
-        echo "Pulizia non riuscita. Azione: eseguire docker compose -p $COMPOSE_PROJECT_NAME down --remove-orphans" >&2' EXIT
+        echo "Pulizia non riuscita. Azione: eseguire docker compose -p $COMPOSE_PROJECT_NAME down --remove-orphans --volumes" >&2' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM HUP
-    compose --profile services run -d --rm --use-aliases ipfs daemon --migrate=true --offline >/dev/null
-    dev "bash demo/demo.sh --docker"
 }
 
 case "${1:-}" in
@@ -97,8 +102,9 @@ case "${1:-}" in
         dev -e BEGRAPE_REQUIRE_ANVIL=true "cd begrape-ledger && forge build && forge test --no-match-contract GasBenchmark && cd .. && mvn -B clean verify"
         ;;
     it)
-        services
-        dev "${with_services[@]}" "$deploy && mvn -B verify -Pit"
+        isolate it
+        start
+        dev "${with_services[@]}" "mvn -B verify -Pit"
         ;;
     coverage)
         # clean: altrimenti si sommerebbe la copertura dei test di integrazione eseguiti prima
@@ -108,7 +114,10 @@ case "${1:-}" in
         dev "mkdir -p docs/gas && cd begrape-ledger && forge test --match-contract GasBenchmark -vv && bash script/gas-table.sh"
         ;;
     demo)
-        demo
+        # Anvil lo avvia demo.sh nel container dev
+        isolate demo
+        compose --profile services run -d --rm --use-aliases ipfs daemon --migrate=true --offline >/dev/null
+        dev "bash demo/demo.sh --docker"
         ;;
     daemon)
         check_daemon_config
@@ -117,11 +126,21 @@ case "${1:-}" in
         compose --profile services --profile daemon up daemon
         exit_as_daemon
         ;;
+    start)
+        start
+        ;;
+    status)
+        compose --profile services --profile daemon ps -a
+        ;;
     stop)
         compose --profile services --profile tools --profile daemon down
         ;;
+    reset)
+        # elimina per sempre la catena e le SBOM
+        compose --profile services --profile tools --profile daemon down --volumes
+        ;;
     *)
-        echo "Uso: docker/run.sh images|grype-db|test|it|coverage|gas|demo|daemon|stop" >&2
+        echo "Uso: docker/run.sh images|grype-db|test|it|coverage|gas|demo|daemon|start|status|stop|reset" >&2
         exit 64
         ;;
 esac
