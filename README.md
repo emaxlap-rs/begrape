@@ -2,6 +2,8 @@
 Un sistema decentralizzato per la gestione delle Software Bill Of Materials (SBOM) basato su blockchain implementato come libreria per Java.
 Ispirato da [BC-SBOM](https://doi.org/10.23919/ICACT63878.2025.10936765).
 
+Il sistema supporta l'inventario dei componenti e il monitoraggio delle vulnerabilità richiesti dal Cyber Resilience Act, ma da solo non ne garantisce la conformità.
+
 Per iniziare basta l'[installazione](#installazione). Il [Cookbook](#cookbook) spiega passo per passo ogni operazione.
 
 # Installazione
@@ -15,7 +17,18 @@ Servono JDK 21 e Maven 3.9 (o successivi) per libreria, plugin e demone installa
 | **Demone di notifica** | JDK 21 e Maven 3.9 (o successivi) se installato come `.jar`, altrimenti Docker con il plugin Compose |
 | **Servizi locali** | Docker con il plugin Compose |
 
-> L'installazione del plugin o del demone come `.jar` implicano l'installazione della libreria.
+> L'installazione del plugin comprende quella della libreria.
+
+Su Arch Linux i prerequisiti si installano così:
+
+```bash
+sudo pacman -S jdk21-openjdk maven docker docker-compose
+sudo systemctl enable --now docker
+```
+
+Per usare Docker senza `sudo`, come fanno gli script, l'utente deve appartenere al gruppo `docker`: eseguire `sudo usermod -aG docker "$USER"`, poi uscire dalla sessione e rientrare.
+
+Poi, su qualsiasi distribuzione:
 
 ```bash
 git clone https://github.com/emaxlap-rs/begrape.git
