@@ -127,7 +127,7 @@ jobs:
 
           HOME="$(mktemp -d)" PATH="$no_mvn" expect "libreria introvabile, senza il comando mvn" '1\n' 1 "Disinstallazione incompleta"
 
-          docker run -d --name holder -v begrape_ipfs:/data --entrypoint sleep \
+          docker run -d --name holder -v begrape_ipfs:/data/ipfs --entrypoint sleep \
             "$(docker inspect begrape-ipfs-1 --format '{{.Config.Image}}')" 600
           expect "servizi, volume usato da un altro container" '4\ns\n' 1 "Disinstallazione incompleta"
           docker rm -f holder
