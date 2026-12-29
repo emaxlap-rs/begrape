@@ -1,0 +1,11 @@
+# Modifiche a docker-compose.yml per test di integrazione e demo: nessuna porta sull'host e nessun dato conservato.
+services:
+  anvil:
+    restart: "no"
+    ports: !reset []
+    volumes: !reset []
+
+  ipfs:
+    restart: "no"
+    ports: !reset []
+    volumes: !reset []
