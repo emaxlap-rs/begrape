@@ -51,5 +51,7 @@ begrape/uninstall.sh
 
 Lo script chiede quali pacchetti rimuovere e chiede conferma prima di eliminare i dati. Non tocca ciò che può servire ad altri progetti, come le immagini Docker di terze parti, ma alla fine indica come eliminarle.
 
+Per rimuovere i servizi, Docker deve essere attivo. Se qualcosa non si può rimuovere o verificare, lo script lo elenca e termina con un codice diverso da 0. La cartella del clone va conservata finché ci sono i servizi o il demone in Docker, perché contiene gli script per gestirli.
+
 # Riferimenti
 A. Song, E. Seo and H. Kim, "BC-SBOM: Blockchain-based SBOM Management System," 2025 27th International Conference on Advanced Communications Technology (ICACT), Pyeong Chang, Korea, Republic of, 2025, pp. 169-174, doi: 10.23919/ICACT63878.2025.10936765.

@@ -138,6 +138,13 @@ case "${1:-}" in
     reset)
         # elimina per sempre la catena e le SBOM
         compose --profile services --profile tools --profile daemon down --volumes
+        # se un altro container usa un volume, Compose non lo elimina ma termina comunque con 0
+        volumes="$(docker volume ls -q --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:-begrape}")"
+        if [ -n "$volumes" ]; then
+            echo "I dati non sono stati eliminati del tutto: un altro container usa" $volumes". Azione: trovarlo con" \
+                "docker ps -a --filter volume=NOME, rimuoverlo e ripetere docker/run.sh reset" >&2
+            exit 1
+        fi
         ;;
     *)
         echo "Uso: docker/run.sh images|grype-db|test|it|coverage|gas|demo|daemon|start|status|stop|reset" >&2

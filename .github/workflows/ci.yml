@@ -77,10 +77,71 @@ jobs:
           grep -F 'Registro: http://127.0.0.1:8545 ' "$RUNNER_TEMP/verify.log"
           grep -E 'Scanner: Grype [0-9]' "$RUNNER_TEMP/verify.log"
 
+      # La disinstallazione non deve dichiarare riuscito ciò che non ha fatto, né far eliminare script ancora utili
+      - name: Uninstall cautiously when something cannot be removed or checked
+        run: |
+          # gli stessi comandi, ma senza docker oppure senza mvn
+          for missing in docker mvn; do
+            mkdir "$RUNNER_TEMP/no-$missing"
+            ln -s /usr/bin/* "$RUNNER_TEMP/no-$missing/"
+            rm -f "$RUNNER_TEMP/no-$missing/$missing"
+          done
+          no_docker="$RUNNER_TEMP/no-docker:$JAVA_HOME/bin"
+          no_mvn="$RUNNER_TEMP/no-mvn:$JAVA_HOME/bin"
+          if PATH="$no_docker" command -v docker || PATH="$no_mvn" command -v mvn; then exit 1; fi
+
+          resources() {
+            docker ps -a --format 'container {{.Names}}'
+            docker volume ls --format 'volume {{.Name}}'
+            docker image ls 'begrape-*' --format 'image {{.Repository}}'
+            ls -d ~/.m2/repository/it/team34/begrape/* ~/.local/share/begrape/* ~/.local/bin/begrape-daemon 2>/dev/null || true
+          }
+          expect() { # caso, risposte, codice, testo atteso
+            local code=0
+            echo "== $1"
+            printf "$2" | ./uninstall.sh > "$RUNNER_TEMP/uninstall.log" 2>&1 || code=$?
+            cat "$RUNNER_TEMP/uninstall.log"
+            if [ "$code" -ne "$3" ]; then echo "Codice $code invece di $3"; exit 1; fi
+            grep -qF "$4" "$RUNNER_TEMP/uninstall.log" || { echo "Manca: $4"; exit 1; }
+            # i servizi sono ancora installati: il clone serve
+            if grep -F 'rm -rf' "$RUNNER_TEMP/uninstall.log"; then echo "Il clone non va eliminato"; exit 1; fi
+          }
+          unchanged() {
+            if [ "$(resources)" != "$before" ]; then echo "Risorse cambiate:"; resources; exit 1; fi
+          }
+
+          echo 'purl.watched=' > ~/.local/share/begrape/daemon.properties
+          before="$(resources)"
+          PATH="$no_docker" expect "tutto, senza il comando docker" 'tutti\n' 1 "Docker non è disponibile"
+          unchanged
+          DOCKER_HOST=unix:///nonexistent expect "tutto, Docker non risponde" 'tutti\n' 1 "Docker non è disponibile"
+          unchanged
+          expect "servizi, senza conferma" '4\n\n' 0 "tranne i servizi, conservati come richiesto"
+          unchanged
+
+          PATH="$no_docker" expect "demone, senza il comando docker" '3\n\n' 1 "Disinstallazione incompleta"
+          [ ! -e ~/.local/share/begrape/begrape-daemon.jar ]
+          [ ! -e ~/.local/bin/begrape-daemon ]
+          [ -e ~/.local/share/begrape/daemon.properties ]
+          [ "$(resources | grep -E '^(container|volume|image)')" = "$(grep -E '^(container|volume|image)' <<< "$before")" ]
+
+          HOME="$(mktemp -d)" PATH="$no_mvn" expect "libreria introvabile, senza il comando mvn" '1\n' 1 "Disinstallazione incompleta"
+
+          docker run -d --name holder -v begrape_ipfs:/data --entrypoint sleep \
+            "$(docker inspect begrape-ipfs-1 --format '{{.Config.Image}}')" 600
+          expect "servizi, volume usato da un altro container" '4\ns\n' 1 "Disinstallazione incompleta"
+          docker rm -f holder
+
+          # di nuovo tutto installato, per la disinstallazione completa
+          docker/run.sh start
+          printf '3\n2\n' | ./install.sh
+
       - name: Uninstall every package and look for leftovers
         run: |
-          # risposte: pacchetti, perdita dei dati, Grype, base dati di Grype
-          printf 'tutti\ns\ns\ns\n' | ./uninstall.sh
+          # risposte: pacchetti, file accanto al jar, perdita dei dati, Grype, base dati di Grype
+          printf 'tutti\ns\ns\ns\ns\n' | ./uninstall.sh | tee "$RUNNER_TEMP/uninstall.log"
+          grep -F 'Disinstallazione completata.' "$RUNNER_TEMP/uninstall.log"
+          grep -F "rm -rf $PWD" "$RUNNER_TEMP/uninstall.log"
           leftovers="$(
             docker ps -a --format 'container {{.Names}}'
             docker volume ls --format 'volume {{.Name}}'

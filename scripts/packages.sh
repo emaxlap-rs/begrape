@@ -31,7 +31,9 @@ ask() { # domanda
     [[ "$answer" =~ ^[sSyY] ]]
 }
 
+docker_ready() { docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; }
+
 require_docker() {
-    docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 ||
+    docker_ready ||
         fail "Docker non è disponibile" "installare Docker con il plugin Compose, avviarne il servizio e riprovare"
 }
