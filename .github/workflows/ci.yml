@@ -39,3 +39,184 @@ jobs:
 
       - name: Run contract and Maven tests
         run: docker/run.sh test
+
+  # Installa e disinstalla davvero: va eseguito solo su una macchina usa e getta
+  install:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install every package
+        run: |
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          # risposte: pacchetti, demone come immagine Docker, Grype
+          printf 'tutti\n1\ns\n' | ./install.sh | tee "$RUNNER_TEMP/install.log"
+          # anche il demone come jar
+          printf '3\n2\n' | ./install.sh
+
+      - name: Verify a new project with the printed plugin block
+        run: |
+          grype db update
+          mkdir "$RUNNER_TEMP/app"
+          {
+            echo '<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>'
+            echo '<groupId>org.example</groupId><artifactId>app</artifactId><version>1.0.0</version><packaging>pom</packaging>'
+            echo '<build><plugins>'
+            sed -n '/<plugin>/,/<\/plugin>/p' "$RUNNER_TEMP/install.log"
+            echo '</plugins></build></project>'
+          } > "$RUNNER_TEMP/app/pom.xml"
+          mvn -B verify -f "$RUNNER_TEMP/app/pom.xml" | tee "$RUNNER_TEMP/verify.log"
+          grep -F 'Registro: http://127.0.0.1:8545 ' "$RUNNER_TEMP/verify.log"
+          grep -E 'Scanner: Grype [0-9]' "$RUNNER_TEMP/verify.log"
+
+      - name: Create accounts, use their roles and revoke them
+        run: |
+          expect() { # codice, testo atteso, comando
+            local code=0
+            echo "== ${*:3}"
+            "${@:3}" > "$RUNNER_TEMP/accounts.log" 2>&1 || code=$?
+            cat "$RUNNER_TEMP/accounts.log"
+            if [ "$code" -ne "$1" ]; then echo "Codice $code invece di $1"; exit 1; fi
+            grep -qF "$2" "$RUNNER_TEMP/accounts.log" || { echo "Manca: $2"; exit 1; }
+          }
+          purl='pkg:maven/org.example/app@1.0.0?type=pom'
+
+          expect 0 'Concesso il ruolo di registrante' docker/create-account.sh registrant pipeline-ci
+          key="$(echo ~/.config/begrape/pipeline-ci-0x*.key)"
+          address="0x${key##*-0x}"
+          address="${address%.key}"
+          [ "$(stat -c %a "$key")" = 600 ]
+          if grep -qF "$(<"$key")" "$RUNNER_TEMP/accounts.log"; then echo "La chiave non va stampata"; exit 1; fi
+          expect 0 "$address  pipeline-ci" docker/list-roles.sh
+          expect 0 "$purl registrato con SBOM" mvn -B verify -f "$RUNNER_TEMP/app/pom.xml" "-Dbegrape.registrantKeyFile=$key"
+
+          expect 0 'Concesso il ruolo di segnalatore' docker/create-account.sh reporter analista
+          export BEGRAPE_REPORTER_KEY="$(cat ~/.config/begrape/analista-0x*.key)"
+          expect 0 'SEGNALATA' java -cp ~/.local/share/begrape/begrape-daemon.jar it.team34.begrape.cli.BeGrapeCli \
+            report "$purl" CVE-2021-44228 critical
+          unset BEGRAPE_REPORTER_KEY
+
+          expect 1 'è già usato' docker/create-account.sh registrant pipeline-ci
+          expect 0 'ha già il ruolo' docker/grant-role.sh registrant "$address"
+          expect 1 'non ha il ruolo di segnalatore' docker/revoke-role.sh reporter "$address"
+          expect 1 'maiuscole e minuscole' docker/grant-role.sh registrant 0x70997970C51812dc3A010C7d01b50e0d17dc79c8
+          expect 64 'Uso:' docker/grant-role.sh admin "$address"
+
+          expect 0 'Revocato il ruolo di registrante' docker/revoke-role.sh registrant "$address"
+          docker/list-roles.sh > "$RUNNER_TEMP/roles.log"
+          if grep -F "$address" "$RUNNER_TEMP/roles.log"; then echo "Il ruolo risulta ancora concesso"; exit 1; fi
+          # una versione nuova, perché 1.0.0 è già registrata; per il plugin la registrazione rifiutata è un avviso
+          sed 's|<version>1.0.0</version><packaging>|<version>2.0.0</version><packaging>|' "$RUNNER_TEMP/app/pom.xml" > "$RUNNER_TEMP/app/pom-2.xml"
+          expect 0 "${address,,} non è autorizzato" mvn -B verify -f "$RUNNER_TEMP/app/pom-2.xml" "-Dbegrape.registrantKeyFile=$key"
+
+      # COMPOSE_PROJECT_NAME può indicare un altro progetto dell'utente: qui ha un servizio e un volume chiamati come i nostri
+      - name: Leave the project named by COMPOSE_PROJECT_NAME alone
+        env:
+          COMPOSE_PROJECT_NAME: other
+        run: |
+          resources() { # progetto
+            docker ps --filter "label=com.docker.compose.project=$1" --format '{{.ID}} {{.Names}}'
+            docker volume ls --filter "label=com.docker.compose.project=$1" --format '{{.Name}}'
+          }
+          export IMAGE="$(docker inspect begrape-ipfs-1 --format '{{.Config.Image}}')"
+          echo '{services: {ipfs: {image: "${IMAGE}", volumes: ["ipfs:/data/ipfs"]}}, volumes: {ipfs: {}}}' > "$RUNNER_TEMP/other.yml"
+          docker compose -f "$RUNNER_TEMP/other.yml" up -d
+          other="$(resources other)"
+          [ "$(wc -l <<< "$other")" -eq 2 ]
+
+          docker/run.sh stop
+          [ "$(resources begrape)" = "$(printf 'begrape_chain\nbegrape_ipfs')" ]
+          docker/run.sh start
+          printf '4\ns\n' | ./uninstall.sh
+          [ -z "$(resources begrape)" ]
+          [ "$(resources other)" = "$other" ]
+
+          # di nuovo tutto installato, per i passi successivi
+          docker/run.sh start
+          [ "$(resources begrape | wc -l)" -eq 4 ]
+          docker compose -f "$RUNNER_TEMP/other.yml" down --volumes
+
+      # La disinstallazione non deve dichiarare riuscito ciò che non ha fatto, né far eliminare script ancora utili
+      - name: Uninstall cautiously when something cannot be removed or checked
+        run: |
+          # gli stessi comandi, ma senza docker oppure senza mvn
+          for missing in docker mvn; do
+            mkdir "$RUNNER_TEMP/no-$missing"
+            ln -s /usr/bin/* "$RUNNER_TEMP/no-$missing/"
+            rm -f "$RUNNER_TEMP/no-$missing/$missing"
+          done
+          no_docker="$RUNNER_TEMP/no-docker:$JAVA_HOME/bin"
+          no_mvn="$RUNNER_TEMP/no-mvn:$JAVA_HOME/bin"
+          if PATH="$no_docker" command -v docker || PATH="$no_mvn" command -v mvn; then exit 1; fi
+
+          resources() {
+            docker ps -a --format 'container {{.Names}}'
+            docker volume ls --format 'volume {{.Name}}'
+            docker image ls 'begrape-*' --format 'image {{.Repository}}'
+            ls -d ~/.m2/repository/it/team34/begrape/* ~/.local/share/begrape/* ~/.local/bin/begrape-daemon 2>/dev/null || true
+          }
+          expect() { # caso, risposte, codice, testo atteso
+            local code=0
+            echo "== $1"
+            printf "$2" | ./uninstall.sh > "$RUNNER_TEMP/uninstall.log" 2>&1 || code=$?
+            cat "$RUNNER_TEMP/uninstall.log"
+            if [ "$code" -ne "$3" ]; then echo "Codice $code invece di $3"; exit 1; fi
+            grep -qF "$4" "$RUNNER_TEMP/uninstall.log" || { echo "Manca: $4"; exit 1; }
+            # i servizi sono ancora installati: il clone serve
+            if grep -F 'rm -rf' "$RUNNER_TEMP/uninstall.log"; then echo "Il clone non va eliminato"; exit 1; fi
+          }
+          unchanged() {
+            if [ "$(resources)" != "$before" ]; then echo "Risorse cambiate:"; resources; exit 1; fi
+          }
+
+          echo 'purl.watched=' > ~/.local/share/begrape/daemon.properties
+          before="$(resources)"
+          PATH="$no_docker" expect "tutto, senza il comando docker" 'tutti\n' 1 "Docker non è disponibile"
+          unchanged
+          DOCKER_HOST=unix:///nonexistent expect "tutto, Docker non risponde" 'tutti\n' 1 "Docker non è disponibile"
+          unchanged
+          expect "servizi, senza conferma" '4\n\n' 0 "tranne i servizi, conservati come richiesto"
+          unchanged
+
+          PATH="$no_docker" expect "demone, senza il comando docker" '3\n\n' 1 "Disinstallazione incompleta"
+          [ ! -e ~/.local/share/begrape/begrape-daemon.jar ]
+          [ ! -e ~/.local/bin/begrape-daemon ]
+          [ -e ~/.local/share/begrape/daemon.properties ]
+          [ "$(resources | grep -E '^(container|volume|image)')" = "$(grep -E '^(container|volume|image)' <<< "$before")" ]
+
+          HOME="$(mktemp -d)" PATH="$no_mvn" expect "libreria introvabile, senza il comando mvn" '1\n' 1 "Disinstallazione incompleta"
+
+          docker run -d --name holder -v begrape_ipfs:/data/ipfs --entrypoint sleep \
+            "$(docker inspect begrape-ipfs-1 --format '{{.Config.Image}}')" 600
+          # la catena resta, quindi restano anche le chiavi dei suoi account
+          expect "servizi e chiavi, volume usato da un altro container" '4\ns\ns\n' 1 "Disinstallazione incompleta"
+          [ "$(ls ~/.config/begrape | wc -l)" -eq 2 ]
+          docker rm -f holder
+
+          # di nuovo tutto installato, per la disinstallazione completa
+          docker/run.sh start
+          printf '3\n2\n' | ./install.sh
+
+      - name: Uninstall every package and look for leftovers
+        run: |
+          # risposte: pacchetti, file accanto al jar, perdita dei dati, chiavi, Grype, base dati di Grype
+          printf 'tutti\ns\ns\ns\ns\ns\n' | ./uninstall.sh | tee "$RUNNER_TEMP/uninstall.log"
+          grep -F 'Disinstallazione completata.' "$RUNNER_TEMP/uninstall.log"
+          grep -F "rm -rf $PWD" "$RUNNER_TEMP/uninstall.log"
+          leftovers="$(
+            docker ps -a --format 'container {{.Names}}'
+            docker volume ls --format 'volume {{.Name}}'
+            docker network ls --filter name=begrape --format 'network {{.Name}}'
+            docker image ls 'begrape-*' --format 'image {{.Repository}}'
+            find ~/.m2/repository/it/team34 ~/.config/begrape ~/.local/share/begrape ~/.local/bin/begrape-daemon ~/.local/bin/grype \
+              ~/.cache/grype -maxdepth 0 2>/dev/null || true
+          )"
+          if [ -n "$leftovers" ]; then echo "Residui trovati:"; echo "$leftovers"; exit 1; fi
