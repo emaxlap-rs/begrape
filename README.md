@@ -32,7 +32,7 @@ Con il plugin (2) e i servizi (4) basta aggiungere questo blocco a `<build><plug
 </plugin>
 ```
 
-Prima della prima verifica conviene scaricare la base dati delle vulnerabilità con `grype db update`. Il plugin parte in sola lettura: per registrare componenti e segnalare vulnerabilità servono un account con il ruolo adatto e la sua chiave.
+Prima della prima verifica conviene scaricare la base dati delle vulnerabilità con `grype db update`. Il plugin parte in sola lettura: per registrare componenti e segnalare vulnerabilità serve un [account con il ruolo adatto](#account-e-ruoli).
 
 ## Servizi locali
 Dopo un riavvio del PC i servizi ripartono insieme a Docker, a meno che siano stati fermati.
@@ -43,6 +43,25 @@ Dopo un riavvio del PC i servizi ripartono insieme a Docker, a meno che siano st
 | `docker/run.sh status` | mostra lo stato dei container |
 | `docker/run.sh stop` | ferma i servizi e conserva i dati |
 | `docker/run.sh reset` | ferma i servizi ed **elimina per sempre** registro e SBOM |
+
+## Account e ruoli
+Chi registra componenti deve avere il ruolo di registrante (`registrant`), chi segnala vulnerabilità quello di segnalatore (`reporter`). Con i servizi attivi, questo comando crea un account pronto all'uso:
+
+```bash
+docker/create-account.sh registrant pipeline-ci
+```
+
+La chiave privata viene salvata in `~/.config/begrape`, in un file con il nome e l'indirizzo dell'account. Alla fine lo script stampa l'opzione da passare a `mvn verify`.
+
+| Comando | Effetto |
+|---|---|
+| `docker/create-account.sh registrant\|reporter NOME` | crea un account, gli dà 10 ETH di prova e gli concede il ruolo |
+| `docker/fund-account.sh INDIRIZZO [ETH]` | trasferisce ETH di prova all'account, 10 se non si indica la quantità |
+| `docker/grant-role.sh registrant\|reporter INDIRIZZO` | concede il ruolo a un account esistente |
+| `docker/revoke-role.sh registrant\|reporter INDIRIZZO` | revoca il ruolo; le operazioni già eseguite restano nel registro |
+| `docker/list-roles.sh` | elenca gli account che hanno ciascun ruolo |
+
+Questi script agiscono come amministratore del registro, cioè l'account 0 di Anvil. La sua chiave è pubblica: valgono solo per la rete locale. Dopo `docker/run.sh reset` gli account perdono fondi e ruoli, ma con la stessa chiave si riabilitano con `fund-account.sh` e `grant-role.sh`.
 
 ## Disinstallazione
 ```bash

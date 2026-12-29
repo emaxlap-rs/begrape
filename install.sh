@@ -116,6 +116,7 @@ fi
 if chosen 4; then
     echo
     echo "Servizi: attivi, ripartono insieme a Docker. Si controllano con $ROOT/docker/run.sh start|status|stop|reset"
+    echo "Per registrare componenti serve un account con il ruolo adatto: $ROOT/docker/create-account.sh registrant NOME"
 fi
 if [[ ":$PATH:" != *":$BIN:"* ]] && { $grype || [ "$daemon" = jar ]; }; then
     echo

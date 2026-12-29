@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Parti comuni a install.sh e uninstall.sh, che lo caricano con source.
+# Parti comuni a install.sh, uninstall.sh e scripts/accounts.sh, che lo caricano con source.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN="$HOME/.local/bin"
 DAEMON_DIR="$HOME/.local/share/begrape"
+KEYS="$HOME/.config/begrape" # chiavi degli account creati con docker/create-account.sh
 
 fail() { # causa azione
     echo "$1. Azione: $2" >&2

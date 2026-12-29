@@ -9,7 +9,7 @@ cd "$ROOT"
 
 choose disinstallare
 
-plugin=false library=false daemon=false daemon_files=false services=false dev_image=false grype=false grype_db=false
+plugin=false library=false daemon=false daemon_files=false services=false key_files=false dev_image=false grype=false grype_db=false
 kept=""       # ciò che l'utente ha scelto di conservare
 incomplete=() # ciò che non si è potuto rimuovere o verificare
 
@@ -52,6 +52,12 @@ if chosen 4; then
     echo "Il registro e le SBOM archiviate su IPFS verranno eliminati per sempre."
     if ask "Continuare?"; then services=true; else kept="i servizi${kept:+ e $kept}"; fi
 fi
+keys="$(find "$KEYS" -maxdepth 1 -type f -name '*-0x*.key' 2>/dev/null || true)"
+if $services && [ -n "$keys" ]; then
+    echo "Chiavi private degli account creati con docker/create-account.sh:"
+    echo "$keys"
+    if ask "Eliminarle per sempre?"; then key_files=true; else kept="${kept:+$kept e }i file delle chiavi in $KEYS"; fi
+fi
 if $services && docker image inspect begrape-dev >/dev/null 2>&1 &&
     ask "Eliminare anche begrape-dev, l'immagine per sviluppare BeGrape?"; then dev_image=true; fi
 
@@ -88,8 +94,15 @@ remove_image() { # servizio: elimina anche le build precedenti, rimaste senza no
 if $services; then
     if docker/run.sh reset; then
         echo "Servizi rimossi"
+        if $key_files; then
+            find "$KEYS" -maxdepth 1 -type f -name '*-0x*.key' -delete
+            rmdir "$KEYS" 2>/dev/null || true
+            echo "Chiavi degli account rimosse"
+        fi
     else
         incomplete+=("servizi: vedere l'errore riportato sopra")
+        # finché c'è la catena quegli account hanno ancora fondi e ruoli
+        if $key_files; then incomplete+=("chiavi degli account in $KEYS: servono finché c'è il registro"); fi
     fi
 fi
 if $daemon; then
