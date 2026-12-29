@@ -41,12 +41,12 @@ mvn -B verify -Pit -pl begrape-maven-plugin -am -Dit.test=PerformanceIT -Dfailsa
 ## Copertura delle righe (rnf-19)
 
 Limite: 80 % per ogni modulo e per il contratto. Si misura con `docker/run.sh coverage`, senza contare i test di
-integrazione del profilo `it`. È escluso solo il wrapper del contratto generato da web3j. Valori del 28/12/2026.
+integrazione del profilo `it`. È escluso solo il wrapper del contratto generato da web3j. Valori del 29/12/2026.
 
 | Parte | Righe coperte |
 |---|---|
-| Libreria (`begrape-core`) | 95,0 % |
-| Plugin (`begrape-maven-plugin`) | 96,1 % |
+| Libreria (`begrape-core`) | 96,1 % |
+| Plugin (`begrape-maven-plugin`) | 96,2 % |
 | Demone (`begrape-daemon`) | 88,6 % |
 | Contratto (`BeGrapeLedger.sol`) | 100,00 % |
 
