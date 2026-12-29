@@ -65,6 +65,14 @@ remove_image() { # servizio: elimina anche le build precedenti, rimaste senza no
         --filter "label=com.docker.compose.service=$1" >/dev/null
 }
 
+# I servizi e il demone in Docker si gestiscono con gli script del clone. Se Docker non risponde, nel dubbio si conserva.
+clone_in_use() {
+    local volumes
+    command -v docker >/dev/null || return 1
+    volumes="$(docker volume ls -q --filter label=com.docker.compose.project=begrape 2>/dev/null)" || return 0
+    [ -n "$volumes" ] || docker image inspect begrape-daemon >/dev/null 2>&1
+}
+
 if $services && $docker; then
     docker/run.sh reset
     echo "Servizi rimossi"
@@ -97,5 +105,9 @@ if $docker; then
         echo "    docker image rm ${external[*]}"
     fi
 fi
-echo "Resta la cartella di BeGrape, con i file compilati e la cache. Per eliminarla:"
-echo "    rm -rf $(printf %q "$ROOT")"
+if clone_in_use; then
+    echo "Conservare la cartella $ROOT finché ci sono i servizi o il demone in Docker: contiene gli script per gestirli e rimuoverli."
+else
+    echo "Resta la cartella di BeGrape, con i file compilati e la cache. Per eliminarla:"
+    echo "    rm -rf $(printf %q "$ROOT")"
+fi
