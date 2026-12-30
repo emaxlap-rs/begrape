@@ -100,8 +100,7 @@ jobs:
 
           expect 0 'Concesso il ruolo di segnalatore' docker/create-account.sh reporter analista
           export BEGRAPE_REPORTER_KEY="$(cat ~/.config/begrape/analista-0x*.key)"
-          expect 0 'SEGNALATA' java -cp ~/.local/share/begrape/begrape-daemon.jar it.team34.begrape.cli.BeGrapeCli \
-            report "$purl" CVE-2021-44228 critical
+          expect 0 'SEGNALATA' begrape report "$purl" CVE-2021-44228 critical
           unset BEGRAPE_REPORTER_KEY
 
           expect 1 'è già usato' docker/create-account.sh registrant pipeline-ci
@@ -161,7 +160,7 @@ jobs:
             docker ps -a --format 'container {{.Names}}'
             docker volume ls --format 'volume {{.Name}}'
             docker image ls 'begrape-*' --format 'image {{.Repository}}'
-            ls -d ~/.m2/repository/it/team34/begrape/* ~/.local/share/begrape/* ~/.local/bin/begrape-daemon 2>/dev/null || true
+            ls -d ~/.m2/repository/it/team34/begrape/* ~/.local/share/begrape/* ~/.local/bin/begrape* 2>/dev/null || true
           }
           expect() { # caso, risposte, codice, testo atteso
             local code=0
@@ -189,6 +188,7 @@ jobs:
           PATH="$no_docker" expect "demone, senza il comando docker" '3\n\n' 1 "Disinstallazione incompleta"
           [ ! -e ~/.local/share/begrape/begrape-daemon.jar ]
           [ ! -e ~/.local/bin/begrape-daemon ]
+          [ ! -e ~/.local/bin/begrape ]
           [ -e ~/.local/share/begrape/daemon.properties ]
           [ "$(resources | grep -E '^(container|volume|image)')" = "$(grep -E '^(container|volume|image)' <<< "$before")" ]
 
@@ -216,7 +216,7 @@ jobs:
             docker volume ls --format 'volume {{.Name}}'
             docker network ls --filter name=begrape --format 'network {{.Name}}'
             docker image ls 'begrape-*' --format 'image {{.Repository}}'
-            find ~/.m2/repository/it/team34 ~/.config/begrape ~/.local/share/begrape ~/.local/bin/begrape-daemon ~/.local/bin/grype \
+            find ~/.m2/repository/it/team34 ~/.config/begrape ~/.local/share/begrape ~/.local/bin/begrape-daemon ~/.local/bin/begrape ~/.local/bin/grype \
               ~/.cache/grype -maxdepth 0 2>/dev/null || true
           )"
           if [ -n "$leftovers" ]; then echo "Residui trovati:"; echo "$leftovers"; exit 1; fi
