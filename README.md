@@ -41,7 +41,7 @@ Lo script chiede quali pacchetti installare (per esempio `2 4`, oppure `tutti`):
 
 1. **Libreria**: `begrape-core` nel repository locale di Maven.
 2. **Plugin Maven**: comprende la libreria. Se manca Grype, lo script propone di installarlo in `~/.local/bin`.
-3. **Demone di notifica**: come immagine Docker oppure come jar, con il comando `begrape-daemon`.
+3. **Demone di notifica**: come immagine Docker oppure come jar, con i comandi `begrape-daemon` e `begrape`, la riga di comando.
 4. **Servizi locali**: il registro su Anvil e IPFS, in Docker.
 
 ![Installazione di tutti i pacchetti con install.sh](docs/videos/install.gif)
@@ -104,11 +104,7 @@ Nelle ricette:
 - i comandi `docker/...` si lanciano dalla cartella del clone, quelli `mvn` dalla cartella del progetto da controllare;
 - le parole in MAIUSCOLO vanno sostituite. `FILE` è il percorso della chiave stampato da `docker/create-account.sh`;
 - `PURL` è l'identificativo di un componente Maven, `pkg:maven/GRUPPO/ARTEFATTO@VERSIONE?type=jar`. Il report del plugin lo mostra già pronto da copiare. Va scritto tra apici singoli;
-- `begrape` è la riga di comando, contenuta nel jar del demone (pacchetto 3, metodo 2). Per averla si aggiunge questa riga a `~/.bashrc` e si riapre il terminale:
-
-```bash
-alias begrape='java -cp ~/.local/share/begrape/begrape-daemon.jar it.team34.begrape.cli.BeGrapeCli'
-```
+- `begrape` è la riga di comando, installata insieme al demone come jar (pacchetto 3, metodo 2).
 
 ## Servizi locali
 Dopo un riavvio del PC i servizi ripartono insieme a Docker, a meno che siano stati fermati.

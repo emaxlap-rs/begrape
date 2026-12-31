@@ -13,7 +13,7 @@ daemon=""
 if chosen 3; then
     echo "Il demone si può installare come:"
     echo "  1) immagine Docker, da avviare con docker/run.sh daemon"
-    echo "  2) jar, da avviare con il comando begrape-daemon (richiede Java)"
+    echo "  2) jar, da avviare con il comando begrape-daemon (richiede Java); comprende la riga di comando begrape"
     read -r -p "Metodo: " method || true
     case "$method" in
         1) daemon=docker ;;
@@ -61,7 +61,12 @@ if [ "$daemon" = jar ]; then
 #!/bin/sh
 exec java -jar "$HOME/.local/share/begrape/begrape-daemon.jar" "$@"
 LAUNCHER
-    chmod +x "$BIN/begrape-daemon"
+    # il jar del demone contiene anche la riga di comando, con tutte le dipendenze
+    cat >"$BIN/begrape" <<'LAUNCHER'
+#!/bin/sh
+exec java -cp "$HOME/.local/share/begrape/begrape-daemon.jar" it.team34.begrape.cli.BeGrapeCli "$@"
+LAUNCHER
+    chmod +x "$BIN/begrape-daemon" "$BIN/begrape"
 elif [ "$daemon" = docker ]; then
     echo "Creazione dell'immagine begrape-daemon"
     compose build daemon </dev/null
@@ -109,6 +114,7 @@ if [ -n "$daemon" ]; then
     echo "Demone: indicare i componenti da osservare in un file come $ROOT/begrape-daemon/daemon.properties, poi avviarlo con:"
     if [ "$daemon" = jar ]; then
         echo "    begrape-daemon --config FILE"
+        echo "Riga di comando: begrape status|verify|report|withdraw, per esempio begrape status 'PURL'"
     else
         echo "    BEGRAPE_DAEMON_CONFIG=FILE $ROOT/docker/run.sh daemon"
     fi

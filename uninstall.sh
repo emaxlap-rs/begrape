@@ -106,9 +106,9 @@ if $services; then
     fi
 fi
 if $daemon; then
-    if [ -e "$DAEMON_DIR/begrape-daemon.jar" ] || [ -e "$BIN/begrape-daemon" ]; then
-        rm -f "$DAEMON_DIR/begrape-daemon.jar" "$BIN/begrape-daemon"
-        echo "Jar del demone rimosso"
+    if [ -e "$DAEMON_DIR/begrape-daemon.jar" ] || [ -e "$BIN/begrape-daemon" ] || [ -e "$BIN/begrape" ]; then
+        rm -f "$DAEMON_DIR/begrape-daemon.jar" "$BIN/begrape-daemon" "$BIN/begrape"
+        echo "Jar del demone e comando begrape rimossi"
     fi
     if $daemon_files; then rm -rf "$DAEMON_DIR"; else rmdir "$DAEMON_DIR" 2>/dev/null || true; fi
     if $docker; then
