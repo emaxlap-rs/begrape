@@ -1,0 +1,6 @@
+.git
+**/target
+.docker-cache
+docs
+examples
+.idea/

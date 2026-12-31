@@ -1,0 +1,86 @@
+# BeGrape: servizi per test di integrazione, demo e sviluppo. Solo rete locale, nessuna immagine pubblicata.
+name: begrape
+
+networks:
+  begrape:
+
+# Dati dell'utente: catena e SBOM. "docker/run.sh stop" li conserva, "docker/run.sh reset" li elimina.
+volumes:
+  chain:
+  ipfs:
+
+services:
+  anvil:
+    image: ghcr.io/foundry-rs/foundry:v1.10.1
+    # Lo stato si salva alla chiusura e ogni 5 secondi, per non perderlo se il PC si spegne all'improvviso.
+    # Va in /home/foundry perché altrove l'utente dell'immagine non può scrivere, e Anvil non segnala l'errore.
+    entrypoint: ["anvil", "--host", "0.0.0.0", "--chain-id", "31337", "--state", "/home/foundry/state.json", "--state-interval", "5"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8545:8545"
+    volumes:
+      - chain:/home/foundry
+    networks: [begrape]
+    healthcheck:
+      test: ["CMD", "cast", "chain-id", "--rpc-url", "http://127.0.0.1:8545"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    profiles: [services]
+
+  ipfs:
+    image: ipfs/kubo:v0.43.2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5001:5001"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ipfs:/data/ipfs
+    networks: [begrape]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- --post-data='' http://127.0.0.1:5001/api/v0/version || exit 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    profiles: [services]
+
+  dev:
+    image: begrape-dev
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    working_dir: /workspace
+    volumes:
+      - .:/workspace
+    environment:
+      HOME: /workspace/.docker-cache/home
+      MAVEN_CONFIG: /workspace/.docker-cache/home/.m2
+      GRYPE_DB_CACHE_DIR: /workspace/.docker-cache/grype
+      MAVEN_OPTS: -Dmaven.repo.local=/workspace/.docker-cache/m2
+      BEGRAPE_NODE_URL: ${BEGRAPE_NODE_URL-}
+      BEGRAPE_IPFS_URL: ${BEGRAPE_IPFS_URL-}
+    networks: [begrape]
+    profiles: [tools]
+
+  # Nessuna chiave privata: il demone legge soltanto il registro (rnf-31).
+  daemon:
+    image: begrape-daemon
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.daemon
+    volumes:
+      - type: bind
+        source: ${BEGRAPE_DAEMON_CONFIG:-./begrape-daemon/daemon.properties}
+        target: /config/daemon.properties
+        read_only: true
+        bind:
+          # se il file manca l'avvio fallisce, invece di creare sull'host una cartella con quel nome
+          create_host_path: false
+    environment:
+      BEGRAPE_NODE_URL: http://anvil:8545
+      BEGRAPE_REGISTRY_ADDRESS: ${BEGRAPE_REGISTRY_ADDRESS-}
+    depends_on:
+      anvil:
+        condition: service_healthy
+    networks: [begrape]
+    profiles: [daemon]

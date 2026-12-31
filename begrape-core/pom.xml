@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>it.team34.begrape</groupId>
+        <artifactId>begrape-parent</artifactId>
+        <version>1.0.0</version>
+    </parent>
+    <artifactId>begrape-core</artifactId>
+    <name>Begrape - Library</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.web3j</groupId>
+            <artifactId>core</artifactId>
+            <version>6.2.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.cyclonedx</groupId>
+            <artifactId>cyclonedx-core-java</artifactId>
+            <version>13.5.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.package-url</groupId>
+            <artifactId>packageurl-java</artifactId>
+            <version>1.5.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <version>5.25.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <version>4.3.0</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.5.1</version>
+                <executions>
+                    <execution>
+                        <goals><goal>test-jar</goal></goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- Rigenera il wrapper del contratto: begrape-ledger/script/generate-wrapper.sh -->
+        <profile>
+            <id>wrapper</id>
+            <dependencies>
+                <dependency>
+                    <groupId>org.web3j</groupId>
+                    <artifactId>codegen</artifactId>
+                    <version>6.2.0</version>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.6.3</version>
+                        <configuration>
+                            <mainClass>org.web3j.codegen.SolidityFunctionWrapperGenerator</mainClass>
+                            <arguments>
+                                <argument>-a</argument>
+                                <argument>${project.basedir}/../begrape-ledger/out/BeGrapeLedger.abi</argument>
+                                <argument>-b</argument>
+                                <argument>${project.basedir}/../begrape-ledger/out/BeGrapeLedger.bin</argument>
+                                <argument>-o</argument>
+                                <argument>${project.basedir}/src/main/java</argument>
+                                <argument>-p</argument>
+                                <argument>it.team34.begrape.registry.contract</argument>
+                            </arguments>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>
