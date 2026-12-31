@@ -1,3 +1,5 @@
+<img src="docs/images/BeGrape_Icon.svg" alt="Icona di BeGrape" width="160">
+
 # BeGrape
 Un sistema decentralizzato per la gestione delle Software Bill Of Materials (SBOM) basato su blockchain implementato come libreria per Java.
 Ispirato da [BC-SBOM](https://doi.org/10.23919/ICACT63878.2025.10936765).
@@ -41,6 +43,8 @@ Lo script chiede quali pacchetti installare (per esempio `2 4`, oppure `tutti`):
 2. **Plugin Maven**: comprende la libreria. Se manca Grype, lo script propone di installarlo in `~/.local/bin`.
 3. **Demone di notifica**: come immagine Docker oppure come jar, con i comandi `begrape-daemon` e `begrape`, la riga di comando.
 4. **Servizi locali**: il registro su Anvil e IPFS, in Docker.
+
+![Installazione di tutti i pacchetti con install.sh](docs/videos/install.gif)
 
 Con il plugin (2) e i servizi (4) basta aggiungere questo blocco a `<build><plugins>` nel `pom.xml` del proprio progetto ed eseguire `mvn verify`:
 
@@ -132,6 +136,8 @@ docker/create-account.sh registrant UTENTEPROVA
 
 La chiave privata viene salvata in `~/.config/begrape`, in un file con il nome e l'indirizzo dell'account. Alla fine lo script stampa l'opzione da passare a `mvn verify`.
 
+![Creazione di un account registrante con create-account.sh](docs/videos/create-account.gif)
+
 | Comando | Effetto |
 |---|---|
 | `docker/create-account.sh registrant\|reporter NOME` | crea un account, gli dà 10 ETH di prova e gli concede il ruolo |
@@ -157,6 +163,8 @@ Questi script agiscono come amministratore del registro, cioè l'account 0 di An
 2. Eseguire `mvn verify`.
 
 La build fallisce se il progetto o una dipendenza ha una vulnerabilità di gravità `high` o superiore. Nel report `origine=scanner` indica che l'ha trovata Grype, `origine=registro` che è stata segnalata nel registro. Senza Grype si usano solo i dati del registro.
+
+**Video**: [una build che fallisce per le vulnerabilità di Log4j 2.14.0](docs/videos/failed-build.mp4).
 
 ### Controllare un progetto senza modificare il POM
 ```bash
@@ -261,6 +269,8 @@ unset BEGRAPE_REPORTER_KEY
 ```
 
 La gravità può essere `low`, `medium`, `high` o `critical`. Solo chi ha fatto una segnalazione può ritirarla. Una segnalazione ritirata resta visibile ma non fa più fallire le build; build e riscansione non la ripetono, a mano invece si può rifare.
+
+**Video**: [una segnalazione a mano, con l'alert del demone su Discord e la build che poi fallisce](docs/videos/report.mp4).
 
 ## Interrogare il registro
 Non serve alcun account.
